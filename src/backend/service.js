@@ -510,11 +510,16 @@ export function alertLines(changes, services) {
  * Nightly: when a lane drops to one person or nobody, comment on the coverage watch work item
  * (created on first use in the default space). Managers watch that item to get the alert.
  */
-export async function postCoverageAlerts(delta) {
+export async function postCoverageAlerts() {
   const settings = await getSettings();
-  if (!settings.alertsEnabled || !settings.projectKey || !delta?.changes?.length) return { posted: false };
+  if (!settings.alertsEnabled || !settings.projectKey) return { posted: false };
   const { dataset } = await loadDataset(settings);
-  const lines = alertLines(delta.changes, dataset.services);
+  // Compare with what the last alert run saw, not the latest snapshot: page loads and issue
+  // events also take snapshots, and a drop they record first must still be alerted.
+  const current = toSnapshot(computeCoverage(dataset));
+  const baseline = settings.alertBaseline?.mode === settings.mode ? settings.alertBaseline.snapshot : null;
+  await saveSettings({ alertBaseline: { mode: settings.mode, snapshot: current } });
+  const lines = alertLines(diffSnapshots(baseline, current), dataset.services);
   if (!lines.length) return { posted: false };
   let key = settings.watchIssueKey;
   if (!key || !(await addComment(key, lines))) {

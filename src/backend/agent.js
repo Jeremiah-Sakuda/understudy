@@ -133,6 +133,12 @@ export async function handoverAction(payload) {
  * The agent prompt shows the draft and asks for a yes first; the action recomputes the plan
  * itself, so it creates exactly what the draft showed and skips anything already in progress.
  */
+/** YYYY-MM-DD from what an agent passes ("2027-01-04", "2027-01-04T00:00Z"), or null. */
+function isoDate(value) {
+  const m = /^(\d{4}-\d{2}-\d{2})/.exec(String(value ?? '').trim());
+  return m ? m[1] : null;
+}
+
 export async function createAction(payload) {
   const { settings, dataset } = await data();
   const query = payload?.person ? String(payload.person) : '';
@@ -149,7 +155,9 @@ export async function createAction(payload) {
   const ids = plan.filter((p) => p.candidate && !p.pendingIssueKey).map((p) => p.id);
   if (!ids.length) return 'There is nothing new to create: every gap already has a work item in progress, or nobody is free to take it.';
   const expectCode = String(payload?.draft ?? '').trim().toUpperCase() || null;
-  const res = await createHandovers({ proposalIds: ids, personId: person?.id ?? null, projectKey: space, expectCode });
+  if (!expectCode) return 'Call draft-handover first and pass its draft code, so I create exactly what the user agreed to. I created nothing.';
+  const absence = { reason: payload?.reason || null, from: isoDate(payload?.from), to: isoDate(payload?.to) };
+  const res = await createHandovers({ proposalIds: ids, personId: person?.id ?? null, projectKey: space, expectCode, absence });
   if (res.stale) {
     return `The plan has changed since draft ${expectCode} (someone's work or a work item moved), so I created nothing. Draft it again to see the new plan (code ${res.code}).`;
   }
@@ -160,12 +168,18 @@ export async function createAction(payload) {
   return [head, ...lines, ...errors].join('\n');
 }
 
-export function describeReviewers(dataset, serviceQuery, { now } = {}) {
+export function describeReviewers(dataset, serviceQuery, { now, away } = {}) {
   const svc = findService(dataset, serviceQuery);
   if (!svc) return `I could not find a service called "${serviceQuery}". Services I know: ${dataset.services.map((s) => s.name).join(', ')}.`;
-  const r = suggestReviewers(dataset, svc.id, { now });
-  const lines = [`${svc.name} code: ${r.count} ${r.count === 1 ? 'person' : 'people'} could step in today.`];
-  if (r.experts.length) lines.push(`Ask ${list(r.experts.map((e) => e.name))} to review: ${r.experts.length === 1 ? 'they know' : 'they know'} this code best.`);
+  const awayPeople = away ? findPeople(dataset, away).people ?? [] : [];
+  const r = suggestReviewers(dataset, svc.id, { now, exclude: awayPeople.map((p) => p.id) });
+  const n = r.available;
+  const awayText = awayPeople.length
+    ? ` while ${list(awayPeople.map((p) => p.name))} ${awayPeople.length === 1 ? 'is' : 'are'} away`
+    : '';
+  const lines = [`${svc.name} code: ${n === 0 ? 'nobody' : n === 1 ? '1 person' : `${n} people`} could step in${awayText}.`];
+  if (!r.experts.length) lines.push('Ask whoever has touched this code most recently, and tell the team: this is a gap.');
+  if (r.experts.length) lines.push(`Ask ${list(r.experts.map((e) => e.name))} to review: they know this code best.`);
   if (r.learner) {
     lines.push(
       `Add ${r.learner.name} as a second reviewer to grow coverage: about ${r.learner.reviewsToQualify} recent ${r.learner.reviewsToQualify === 1 ? 'review' : 'reviews'} would make them a backup.`,
@@ -176,5 +190,5 @@ export function describeReviewers(dataset, serviceQuery, { now } = {}) {
 
 export async function reviewersAction(payload) {
   const { dataset } = await data();
-  return describeReviewers(dataset, payload?.service);
+  return describeReviewers(dataset, payload?.service, { away: payload?.away });
 }

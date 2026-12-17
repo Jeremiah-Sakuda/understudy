@@ -61,7 +61,7 @@ export const gadgetHandler = gadgetResolver.getDefinitions();
 /** scheduledTrigger, daily (FR-5). */
 export async function nightly() {
   const delta = await recompute();
-  const alert = await postCoverageAlerts(delta).catch((err) => ({ posted: false, error: String(err.message ?? err) }));
+  const alert = await postCoverageAlerts().catch((err) => ({ posted: false, error: String(err.message ?? err) }));
   console.log('Nightly recompute', JSON.stringify({ delta, alert }));
 }
 

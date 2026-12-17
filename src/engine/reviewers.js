@@ -30,6 +30,7 @@ export function suggestReviewers(dataset, serviceId, { now, scoring, exclude = [
     serviceId,
     serviceName: service.name,
     count: lane.count,
+    available: lane.understudies.filter((u) => !skip.has(u.personId)).length,
     experts,
     learner: learner
       ? {

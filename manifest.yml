@@ -187,8 +187,23 @@ modules:
         draft:
           title: Draft code
           type: string
-          required: false
+          required: true
           description: The draft code that draft-handover returned. If the plan has changed since, nothing is created.
+        reason:
+          title: Reason
+          type: string
+          required: false
+          description: Why the person is away, for example parental leave. Goes in each work item's description.
+        from:
+          title: Away from
+          type: string
+          required: false
+          description: First day away, as YYYY-MM-DD. Work items are due a week before it.
+        to:
+          title: Back on
+          type: string
+          required: false
+          description: The day they are back, as YYYY-MM-DD.
     - key: suggest-reviewers
       name: Suggest pull request reviewers
       function: agent-reviewers
@@ -200,6 +215,11 @@ modules:
           type: string
           required: true
           description: The service the pull request changes, for example ledger.
+        away:
+          title: Away
+          type: string
+          required: false
+          description: Anyone who is away and shouldn't be asked to review, for example "Maya".
 
   sql:
     - key: main

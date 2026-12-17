@@ -21,13 +21,14 @@ export async function listProjects() {
 const issueTypeCache = new Map();
 
 /** One lookup per space per invocation, however many items are created. */
-function issueTypeFor(projectKey) {
-  if (!issueTypeCache.has(projectKey)) issueTypeCache.set(projectKey, lookupIssueType(projectKey).catch((e) => (issueTypeCache.delete(projectKey), Promise.reject(e))));
-  return issueTypeCache.get(projectKey);
+function issueTypeFor(projectKey, { asApp = false } = {}) {
+  const key = `${asApp ? 'app' : 'user'}:${projectKey}`;
+  if (!issueTypeCache.has(key)) issueTypeCache.set(key, lookupIssueType(projectKey, asApp).catch((e) => (issueTypeCache.delete(key), Promise.reject(e))));
+  return issueTypeCache.get(key);
 }
 
-async function lookupIssueType(projectKey) {
-  const res = await api.asUser().requestJira(route`/rest/api/3/issue/createmeta/${projectKey}/issuetypes?maxResults=50`);
+async function lookupIssueType(projectKey, asApp) {
+  const res = await (asApp ? api.asApp() : api.asUser()).requestJira(route`/rest/api/3/issue/createmeta/${projectKey}/issuetypes?maxResults=50`);
   const body = await ok(res, 'Issue types');
   const types = (body.issueTypes ?? body.values ?? []).filter((t) => !t.subtask);
   return types.find((t) => t.name === 'Task') ?? types[0] ?? null;
@@ -70,7 +71,7 @@ export async function createHandoverIssue({ projectKey, summary, lines, labels, 
     body = await ok(retry, 'Create work item');
   }
   // Marks the item so the issue panel shows only on handover items (displayConditions).
-  await api
+  const marked = await api
     .asUser()
     .requestJira(route`/rest/api/3/issue/${body.id}/properties/understudy.handover`, {
       method: 'PUT',
@@ -78,6 +79,7 @@ export async function createHandoverIssue({ projectKey, summary, lines, labels, 
       body: JSON.stringify(true),
     })
     .catch(() => null);
+  if (!marked?.ok) console.warn(`Could not mark ${body.key} as a handover item; its Understudy panel will not show.`);
   return { id: String(body.id), key: body.key };
 }
 
@@ -136,7 +138,7 @@ const adf = (lines) => ({ type: 'doc', version: 1, content: lines.map(paragraph)
 
 /** As the app (nightly, no user): the one "coverage watch" work item that collects alerts. */
 export async function createWatchIssue(projectKey) {
-  const type = await issueTypeFor(projectKey).catch(() => null);
+  const type = await issueTypeFor(projectKey, { asApp: true }).catch(() => null);
   const create = async (typeId) =>
     api.asApp().requestJira(route`/rest/api/3/issue`, {
       method: 'POST',

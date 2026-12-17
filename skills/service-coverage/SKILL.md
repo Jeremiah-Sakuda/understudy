@@ -5,7 +5,7 @@ compatibility: Needs the Understudy Forge app installed on the Atlassian site, u
 allowed-tools: get-service-coverage simulate-absence draft-handover create-handover-items suggest-reviewers
 metadata:
   app: understudy
-  version: "1.2"
+  version: "1.3"
 ---
 
 # Service coverage
@@ -31,8 +31,8 @@ person then does real work in that lane, so coverage follows real exposure, not 
 | Who could cover a service, how safe a service is | `get-service-coverage` | `service`: name or id, e.g. `payments-api` |
 | What happens if someone is away, on leave or leaving | `simulate-absence` | `person`: one name, or several together, e.g. `Maya and Ben` |
 | What a handover should contain, for a person or for today's gaps | `draft-handover` | `person` (optional) |
-| Create the handover in Jira | `create-handover-items` | `person` (optional), `space` (Jira space key, optional), `draft` (the draft code) |
-| Who should review a pull request to a service | `suggest-reviewers` | `service` |
+| Create the handover in Jira | `create-handover-items` | `draft` (the draft code, required), `person`, `space` (Jira space key), `reason`, `from`, `to` (YYYY-MM-DD) |
+| Who should review a pull request to a service | `suggest-reviewers` | `service`, `away` (optional: people to leave out) |
 
 For "which services are one person away from trouble", call `draft-handover` with no person:
 it lists every current gap.

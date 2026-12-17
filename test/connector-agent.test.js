@@ -106,3 +106,10 @@ test('coverage alerts name only drops to one person or nobody', async () => {
   assert.equal(lines[1], 'ledger: only one person now knows the code (was 2 people).');
   assert.equal(lines[2], 'payments-api: nobody left who could take an incident (was one person).');
 });
+
+test('reviewers leave out people who are away', async () => {
+  const { describeReviewers } = await import('../src/backend/agent.js');
+  const now = Date.parse(fernhill.asOf);
+  const r = describeReviewers(fernhill, 'ledger', { now, away: 'Maya' });
+  assert.doesNotMatch(r, /Maya/);
+});

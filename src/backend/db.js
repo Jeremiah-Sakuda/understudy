@@ -82,6 +82,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   serviceMap: null, // live mode: [{ id, name, repos[], incidentJql, confluenceSpaces[] }]
   alertsEnabled: true, // nightly: comment on a "coverage watch" work item when a lane drops to one or nobody
   watchIssueKey: null,
+  alertBaseline: null, // the snapshot the last alert run compared against
 });
 
 export async function getSettings() {
