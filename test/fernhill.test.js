@@ -150,3 +150,16 @@ test('in sample mode, re-dated sample history never turns practice into full cre
   assert.equal(lane({ ...fernhill, handovers: [handover] }).practiceCount, 0);
   assert.equal(lane({ ...fernhill, handovers: [handover], synthetic: true }).practiceCount, 1);
 });
+
+test('several people away at once: gaps add up and nobody away is proposed', () => {
+  const both = ['fh-maya', 'fh-ben'];
+  const one = simulateAbsence(fernhill, MAYA, { now: NOW });
+  const two = simulateAbsence(fernhill, both, { now: NOW });
+  const key = (g) => `${g.serviceId}/${g.lane}`;
+  for (const g of one.gaps) assert.ok(two.gaps.some((x) => key(x) === key(g)), `${key(g)} is still a gap`);
+  assert.ok(two.gaps.length >= one.gaps.length);
+  for (const g of two.gaps) assert.ok(g.after <= g.before);
+  const plan = planHandovers(fernhill, { now: NOW, absentPersonId: both });
+  assert.ok(plan.length >= 4);
+  for (const p of plan) assert.ok(!both.includes(p.candidate?.personId), `${p.id} not given to someone who is away`);
+});

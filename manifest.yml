@@ -92,17 +92,23 @@ modules:
 
         Before calling create-handover-items, always call draft-handover first, show the user the
         draft, ask which Jira space to use if you don't know it, and ask them to confirm. Only call
-        create-handover-items after the user says yes, and then list the work items it created.
+        create-handover-items after the user says yes, passing the draft code from the draft, and
+        then list the work items it created. If it says the plan changed, show the new draft.
+
+        Several people can be away at once: pass them together, for example "Maya and Ben".
+        For who should review a pull request to a service, call suggest-reviewers.
       conversationStarters:
         - Which services are one person away from trouble?
         - Who could cover ledger next week?
         - Maya is on leave for six weeks. What do we need to hand over?
         - Create the handover for Maya in the OPS space
+        - Who should review the next ledger pull request?
       actions:
         - get-service-coverage
         - simulate-absence
         - draft-handover
         - create-handover-items
+        - suggest-reviewers
       skills:
         - service-coverage
 
@@ -116,6 +122,7 @@ modules:
           - simulate-absence
           - draft-handover
           - create-handover-items
+          - suggest-reviewers
 
   rovo:mcp:
     - key: understudy-mcp
@@ -125,6 +132,7 @@ modules:
         - simulate-absence
         - draft-handover
         - create-handover-items
+        - suggest-reviewers
 
   action:
     - key: get-service-coverage
@@ -176,6 +184,22 @@ modules:
           type: string
           required: false
           description: The key of the Jira space for the work items, for example OPS. Leave empty to use the space set in Understudy.
+        draft:
+          title: Draft code
+          type: string
+          required: false
+          description: The draft code that draft-handover returned. If the plan has changed since, nothing is created.
+    - key: suggest-reviewers
+      name: Suggest pull request reviewers
+      function: agent-reviewers
+      actionVerb: GET
+      description: For a pull request to a service, suggests one reviewer who knows the code and one who is closest to becoming a backup, so reviews grow coverage.
+      inputs:
+        service:
+          title: Service
+          type: string
+          required: true
+          description: The service the pull request changes, for example ledger.
 
   sql:
     - key: main
@@ -202,6 +226,8 @@ modules:
       handler: index.agentHandover
     - key: agent-create
       handler: index.agentCreate
+    - key: agent-reviewers
+      handler: index.agentReviewers
     - key: panel-resolver
       handler: index.panelHandler
     - key: gadget-resolver

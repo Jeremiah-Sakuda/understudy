@@ -1,7 +1,7 @@
-import { LANES, LANE_LABELS, computeCoverage, planHandovers, simulateAbsence } from '../engine/index.js';
+import { LANES, LANE_LABELS, computeCoverage, planHandovers, simulateAbsence, suggestReviewers } from '../engine/index.js';
 import { loadDataset } from './data.js';
 import { getSettings } from './db.js';
-import { createHandovers } from './service.js';
+import { createHandovers, planCode } from './service.js';
 
 /**
  * Rovo actions (FR-10). Same engine and data as the page; answers in plain sentences the
@@ -32,6 +32,21 @@ export function findPerson(dataset, query) {
   );
 }
 
+/** "Maya", "Maya and Ben", "Maya, Ben, Diego" -> people; { missing } names any that don't match. */
+export function findPeople(dataset, query) {
+  const parts = String(query ?? '')
+    .split(/,|&|\band\b/i)
+    .map((x) => x.trim())
+    .filter(Boolean);
+  const people = [];
+  for (const part of parts) {
+    const p = findPerson(dataset, part);
+    if (!p) return { missing: part };
+    if (!people.includes(p)) people.push(p);
+  }
+  return { people };
+}
+
 const nameOf = (dataset, id) => dataset.people.find((p) => p.id === id)?.name ?? 'someone';
 const list = (names) => (names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
@@ -53,20 +68,28 @@ export function describeServiceCoverage(dataset, serviceQuery, { now, named = tr
 }
 
 export function describeAbsence(dataset, personQuery, { now } = {}) {
-  const person = findPerson(dataset, personQuery);
-  if (!person) return `I could not find "${personQuery}" in this data.`;
+  const found = findPeople(dataset, personQuery);
+  if (found.missing || !found.people.length) return `I could not find "${found.missing ?? personQuery}" in this data.`;
+  const person = { id: found.people.map((p) => p.id), name: list(found.people.map((p) => p.name)) };
   const sim = simulateAbsence(dataset, person.id, { now });
-  if (!sim.gaps.length) return `If ${person.name} stepped away, no lane would fall to zero or one understudy.`;
+  if (!sim.gaps.length) return `While ${person.name} ${found.people.length > 1 ? 'are' : 'is'} away, no lane falls to zero or one understudy.`;
   const gaps = sim.gaps.map(
     (g) => `${g.serviceName} ${LANE_LABELS[g.lane].toLowerCase()} would go from ${g.before} to ${g.after}${g.after === 0 ? ' (nobody left)' : ''}.`,
   );
-  const pages = sim.soleEditorPages.length ? `Pages only ${person.name} has edited: ${sim.soleEditorPages.map((p) => p.title).join(', ')}.` : '';
-  return [`If ${person.name} stepped away:`, ...gaps, pages].filter(Boolean).join('\n');
+  const several = found.people.length > 1;
+  const pages = sim.soleEditorPages.length
+    ? `Pages only ${person.name} ${several ? 'have' : 'has'} edited: ${sim.soleEditorPages.map((p) => p.title).join(', ')}.`
+    : '';
+  return [`While ${person.name} ${several ? 'are' : 'is'} away:`, ...gaps, pages].filter(Boolean).join('\n');
 }
 
 export function describeHandover(dataset, personQuery, { now } = {}) {
-  const person = personQuery ? findPerson(dataset, personQuery) : null;
-  if (personQuery && !person) return `I could not find "${personQuery}" in this data.`;
+  let person = null;
+  if (personQuery) {
+    const found = findPeople(dataset, personQuery);
+    if (found.missing || !found.people.length) return `I could not find "${found.missing ?? personQuery}" in this data.`;
+    person = { id: found.people.map((p) => p.id), name: list(found.people.map((p) => p.name)) };
+  }
   const plan = planHandovers(dataset, { now, absentPersonId: person?.id ?? null });
   if (!plan.length) return person ? `${person.name} leaves no gaps, so there is nothing to hand over.` : 'Every lane has at least two understudies.';
   const steps = plan.map((p, i) => {
@@ -75,7 +98,11 @@ export function describeHandover(dataset, personQuery, { now } = {}) {
     return `${i + 1}. ${p.task.title}: ${who}${p.mentor ? `, with ${p.mentor.name}` : ''}. ${p.task.detail}${pending}`;
   });
   const head = person ? `Handover draft for ${person.name}:` : 'Handover draft for the current gaps:';
-  return [head, ...steps, 'I can create these as Jira work items if you tell me which Jira space to use, or you can create them from Understudy in Jira.'].join('\n');
+  const fresh = plan.some((p) => p.candidate && !p.pendingIssueKey);
+  const tail = fresh
+    ? `Draft code ${planCode(plan)}. I can create these as Jira work items: tell me which Jira space to use. Pass the draft code so nothing changes between this draft and the items.`
+    : 'Every gap here already has a work item in progress.';
+  return [head, ...steps, tail].join('\n');
 }
 
 async function data() {
@@ -109,17 +136,45 @@ export async function handoverAction(payload) {
 export async function createAction(payload) {
   const { settings, dataset } = await data();
   const query = payload?.person ? String(payload.person) : '';
-  const person = query ? findPerson(dataset, query) : null;
-  if (query && !person) return `I could not find "${query}" in this data, so I created nothing.`;
+  let person = null;
+  if (query) {
+    const found = findPeople(dataset, query);
+    if (found.missing || !found.people.length) return `I could not find "${found.missing ?? query}" in this data, so I created nothing.`;
+    person = { id: found.people.map((p) => p.id) };
+  }
   if (person && !settings.whatIfEnabled) return 'An admin has turned off what-if on this site, so I can only create items for the current gaps.';
   const space = String(payload?.space ?? '').trim().toUpperCase() || settings.projectKey;
   if (!space) return 'Which Jira space should the work items go in? Give me its key, for example OPS.';
   const plan = planHandovers(dataset, { absentPersonId: person?.id ?? null });
   const ids = plan.filter((p) => p.candidate && !p.pendingIssueKey).map((p) => p.id);
   if (!ids.length) return 'There is nothing new to create: every gap already has a work item in progress, or nobody is free to take it.';
-  const { created, failed } = await createHandovers({ proposalIds: ids, personId: person?.id ?? null, projectKey: space });
+  const expectCode = String(payload?.draft ?? '').trim().toUpperCase() || null;
+  const res = await createHandovers({ proposalIds: ids, personId: person?.id ?? null, projectKey: space, expectCode });
+  if (res.stale) {
+    return `The plan has changed since draft ${expectCode} (someone's work or a work item moved), so I created nothing. Draft it again to see the new plan (code ${res.code}).`;
+  }
+  const { created, failed } = res;
   const lines = created.map((c) => `${c.issueKey}: ${c.summary}`);
   const head = created.length ? `Created ${created.length} work ${created.length === 1 ? 'item' : 'items'} in ${space}:` : `I could not create the work items in ${space}.`;
   const errors = failed.length ? [`${failed.length} failed: ${failed[0].error}`] : [];
   return [head, ...lines, ...errors].join('\n');
+}
+
+export function describeReviewers(dataset, serviceQuery, { now } = {}) {
+  const svc = findService(dataset, serviceQuery);
+  if (!svc) return `I could not find a service called "${serviceQuery}". Services I know: ${dataset.services.map((s) => s.name).join(', ')}.`;
+  const r = suggestReviewers(dataset, svc.id, { now });
+  const lines = [`${svc.name} code: ${r.count} ${r.count === 1 ? 'person' : 'people'} could step in today.`];
+  if (r.experts.length) lines.push(`Ask ${list(r.experts.map((e) => e.name))} to review: ${r.experts.length === 1 ? 'they know' : 'they know'} this code best.`);
+  if (r.learner) {
+    lines.push(
+      `Add ${r.learner.name} as a second reviewer to grow coverage: about ${r.learner.reviewsToQualify} recent ${r.learner.reviewsToQualify === 1 ? 'review' : 'reviews'} would make them a backup.`,
+    );
+  }
+  return lines.join('\n');
+}
+
+export async function reviewersAction(payload) {
+  const { dataset } = await data();
+  return describeReviewers(dataset, payload?.service);
 }

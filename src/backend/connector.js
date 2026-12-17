@@ -163,11 +163,6 @@ export async function getIngestStatus() {
 
 // ---------------------------------------------------------------- module handlers
 
-/** No form, so Atlassian only calls this for health checks. It never calls out. */
-export async function validateConnection() {
-  return { success: true, message: 'The Fernhill sample ships inside Understudy; nothing to check.' };
-}
-
 export async function onConnectionChange(request) {
   const event = request?.body ?? request ?? {};
   const { action, connectionId } = event;

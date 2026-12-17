@@ -17,8 +17,8 @@ import {
   updateSettings,
   whatIf,
 } from './backend/service.js';
-import { onConnectionChange, validateConnection } from './backend/connector.js';
-import { absenceAction, coverageAction, createAction, handoverAction } from './backend/agent.js';
+import { onConnectionChange } from './backend/connector.js';
+import { absenceAction, coverageAction, createAction, handoverAction, reviewersAction } from './backend/agent.js';
 
 // ---------------------------------------------------------------- page resolver
 const resolver = new Resolver();
@@ -81,7 +81,6 @@ export async function onLifecycle() {
 }
 
 // ---------------------------------------------------------------- graph:connector (FR-6)
-export const connectorValidate = validateConnection;
 export const connectorChange = onConnectionChange;
 
 // ---------------------------------------------------------------- Rovo actions (FR-10)
@@ -89,3 +88,4 @@ export const agentCoverage = (payload) => coverageAction(payload);
 export const agentAbsence = (payload) => absenceAction(payload);
 export const agentHandover = (payload) => handoverAction(payload);
 export const agentCreate = (payload) => createAction(payload);
+export const agentReviewers = (payload) => reviewersAction(payload);

@@ -73,3 +73,19 @@ test('absence dates read naturally and due dates land a week before the absence'
   assert.equal(handoverDueDate({ from: '2027-01-04' }, now), '2026-12-28');
   assert.equal(handoverDueDate({ from: '2026-12-20' }, now), null, 'no due date in the past');
 });
+
+test('agent: several people at once, draft codes, and reviewer suggestions', async () => {
+  const { describeAbsence, describeHandover, describeReviewers, findPeople } = await import('../src/backend/agent.js');
+  const { planCode } = await import('../src/backend/service.js');
+  const { planHandovers } = await import('../src/engine/index.js');
+  const now = Date.parse(fernhill.asOf);
+  assert.deepEqual(findPeople(fernhill, 'Maya and Ben').people.map((p) => p.id), ['fh-maya', 'fh-ben']);
+  assert.match(describeAbsence(fernhill, 'Maya and Ben', { now }), /^While Maya Lindqvist and Ben Adeyemi are away:/);
+  const code = planCode(planHandovers(fernhill, { now, absentPersonId: ['fh-maya'] }));
+  assert.match(describeHandover(fernhill, 'Maya', { now }), new RegExp(`Draft code ${code}\\.`));
+  const other = planCode(planHandovers(fernhill, { now, absentPersonId: ['fh-maya', 'fh-diego'] }));
+  assert.notEqual(code, other, 'a different plan gets a different code');
+  const r = describeReviewers(fernhill, 'ledger', { now });
+  assert.match(r, /Ask Maya Lindqvist to review/);
+  assert.match(r, /as a second reviewer to grow coverage/);
+});

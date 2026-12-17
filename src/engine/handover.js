@@ -72,7 +72,10 @@ function describeTask({ dataset, gap, mentorName, contributions, now, solePages 
 export function planHandovers(dataset, opts = {}) {
   const now = opts.now ?? Date.now();
   const maxPerCandidate = opts.maxPerCandidate ?? 2;
-  const absent = opts.absentPersonId ?? null;
+  // One person or several away at once.
+  const absentIds = [].concat(opts.absentPersonId ?? []).filter(Boolean);
+  const absentSet = new Set(absentIds);
+  const absent = absentIds.length ? absentIds : null;
   const contributions = opts.contributions ?? toContributions(dataset);
 
   let before;
@@ -96,7 +99,7 @@ export function planHandovers(dataset, opts = {}) {
   }
 
   const openHandovers = (dataset.handovers ?? []).filter((h) => !h.closedAt);
-  const eligible = dataset.people.filter((p) => p.id !== absent && p.canCover !== false);
+  const eligible = dataset.people.filter((p) => !absentSet.has(p.id) && p.canCover !== false);
   const load = new Map();
 
   return gaps.map((gap) => {
@@ -107,8 +110,9 @@ export function planHandovers(dataset, opts = {}) {
 
     const pending = openHandovers.find((h) => h.serviceId === gap.serviceId && h.lane === gap.lane);
 
-    const wasUnderstudy = absent && sBefore.lanes[gap.lane].understudies.some((u) => u.personId === absent);
-    const mentorId = wasUnderstudy ? absent : laneAfter.understudies[0]?.personId ?? sBefore.lanes[gap.lane].understudies[0]?.personId ?? null;
+    // Mentor: whoever is leaving and held this lane (they hand over before they go), else a current understudy.
+    const leavingHolder = sBefore.lanes[gap.lane].understudies.find((u) => absentSet.has(u.personId))?.personId ?? null;
+    const mentorId = leavingHolder ?? laneAfter.understudies[0]?.personId ?? sBefore.lanes[gap.lane].understudies[0]?.personId ?? null;
 
     const scored = eligible
       .filter((p) => !understudyIds.has(p.id))

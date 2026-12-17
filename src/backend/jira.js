@@ -18,7 +18,15 @@ export async function listProjects() {
   return (body.values ?? []).map((p) => ({ key: p.key, name: p.name }));
 }
 
-async function issueTypeFor(projectKey) {
+const issueTypeCache = new Map();
+
+/** One lookup per space per invocation, however many items are created. */
+function issueTypeFor(projectKey) {
+  if (!issueTypeCache.has(projectKey)) issueTypeCache.set(projectKey, lookupIssueType(projectKey).catch((e) => (issueTypeCache.delete(projectKey), Promise.reject(e))));
+  return issueTypeCache.get(projectKey);
+}
+
+async function lookupIssueType(projectKey) {
   const res = await api.asUser().requestJira(route`/rest/api/3/issue/createmeta/${projectKey}/issuetypes?maxResults=50`);
   const body = await ok(res, 'Issue types');
   const types = (body.issueTypes ?? body.values ?? []).filter((t) => !t.subtask);

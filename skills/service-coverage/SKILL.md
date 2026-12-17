@@ -2,10 +2,10 @@
 name: service-coverage
 description: Answers who could step in for a software service on code, incidents and docs, what happens to coverage if a person steps away, and plans and creates a handover as Jira work items. Use it for bus-factor, key-person risk, on-call cover, leave planning and handover questions.
 compatibility: Needs the Understudy Forge app installed on the Atlassian site, used from Rovo or through the Atlassian MCP server.
-allowed-tools: get-service-coverage simulate-absence draft-handover create-handover-items
+allowed-tools: get-service-coverage simulate-absence draft-handover create-handover-items suggest-reviewers
 metadata:
   app: understudy
-  version: "1.1"
+  version: "1.2"
 ---
 
 # Service coverage
@@ -29,9 +29,10 @@ person then does real work in that lane, so coverage follows real exposure, not 
 | The user asks | Call | Inputs |
 |---|---|---|
 | Who could cover a service, how safe a service is | `get-service-coverage` | `service`: name or id, e.g. `payments-api` |
-| What happens if someone is away, on leave or leaving | `simulate-absence` | `person`: name, e.g. `Maya` |
+| What happens if someone is away, on leave or leaving | `simulate-absence` | `person`: one name, or several together, e.g. `Maya and Ben` |
 | What a handover should contain, for a person or for today's gaps | `draft-handover` | `person` (optional) |
-| Create the handover in Jira | `create-handover-items` | `person` (optional), `space` (Jira space key, optional) |
+| Create the handover in Jira | `create-handover-items` | `person` (optional), `space` (Jira space key, optional), `draft` (the draft code) |
+| Who should review a pull request to a service | `suggest-reviewers` | `service` |
 
 For "which services are one person away from trouble", call `draft-handover` with no person:
 it lists every current gap.
@@ -43,7 +44,8 @@ it lists every current gap.
    services, not people.
 3. `create-handover-items` writes to Jira. Call `draft-handover` first, show the draft, ask
    which Jira space to use if you don't know it, and get an explicit yes before calling it.
-   Then list the work item keys it returns.
+   Pass the draft code from the draft: if the plan changed in between, nothing is created and
+   you should show the new draft. Then list the work item keys it returns.
 4. If a tool says an admin has turned off what-if, tell the user, and don't try to work around it.
 5. Quote the tool's sentences plainly. Don't add risk scores or percentages they don't contain.
 
@@ -52,4 +54,6 @@ it lists every current gap.
 - "Is ledger safe if Maya is out next week?" → `simulate-absence` with `person: Maya`, then
   report the ledger lines it returns.
 - "Plan Maya's parental leave" → `draft-handover` with `person: Maya`. Offer to create the items.
-- "Yes, put them in OPS" → `create-handover-items` with `person: Maya`, `space: OPS`.
+- "Yes, put them in OPS" → `create-handover-items` with `person: Maya`, `space: OPS`, `draft: <code>`.
+- A coding agent opening a pull request to `ledger` → `suggest-reviewers` with `service: ledger`,
+  then request review from the expert and the learner it names.

@@ -49,7 +49,16 @@ export function publicCoverage(coverage) {
   }));
 }
 
+/** One id or several (people away at once) -> a list of ids, or null for none. */
+function awayIds(personId) {
+  const ids = [].concat(personId ?? []).filter(Boolean);
+  return ids.length ? ids : null;
+}
+
+const joinNames = (names) => (names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+
 function personName(dataset, id) {
+  if (Array.isArray(id)) return joinNames(id.map((x) => personName(dataset, x)));
   return dataset.people.find((p) => p.id === id)?.name ?? 'Someone';
 }
 
@@ -84,8 +93,10 @@ export async function recompute() {
 async function reconcileHandovers(dataset) {
   const open = dataset.handovers.filter((h) => !h.closedAt && h.issueId).slice(0, 20);
   let changed = 0;
-  for (const h of open) {
-    const res = await getIssueResolution(h.issueId, { asUser: true }).catch(() => null);
+  // In parallel: one round trip's worth of latency, however many items are open.
+  const results = await Promise.all(open.map((h) => getIssueResolution(h.issueId, { asUser: true }).catch(() => null)));
+  for (const [i, h] of open.entries()) {
+    const res = results[i];
     if (res?.exists && res.done) {
       await setHandoverClosed(h.id, res.resolvedAt);
       changed++;
@@ -198,11 +209,12 @@ export function handoverDueDate(absence, now = Date.now()) {
   return d > today ? d : null;
 }
 
-export async function whatIf({ personId, reason, from, to }, { accountId } = {}) {
+export async function whatIf({ personId: requested, reason, from, to }, { accountId } = {}) {
   const settings = await getSettings();
   await requireWhatIf(settings);
   const { dataset } = await loadDataset(settings);
-  if (!dataset.people.some((p) => p.id === personId)) throw new Error('That person is not in this data.');
+  const personId = awayIds(requested);
+  if (!personId || personId.some((id) => !dataset.people.some((p) => p.id === id))) throw new Error('That person is not in this data.');
   const absence = describeAbsence({ reason, from, to });
   await addAudit({ accountId, action: 'what-if', subject: `${personName(dataset, personId)}${absence ? ` (${absence})` : ''}` }).catch(() => {});
   const sim = simulateAbsence(dataset, personId);
@@ -220,24 +232,45 @@ export async function whatIf({ personId, reason, from, to }, { accountId } = {})
   };
 }
 
-export async function getPlan({ personId } = {}) {
+export async function getPlan({ personId: requested } = {}) {
   const settings = await getSettings();
+  const personId = awayIds(requested);
   if (personId) await requireWhatIf(settings);
   const { dataset } = await loadDataset(settings);
-  return { personId: personId ?? null, plan: planHandovers(dataset, { absentPersonId: personId ?? null }) };
+  const plan = planHandovers(dataset, { absentPersonId: personId });
+  return { personId, plan, code: planCode(plan) };
 }
 
 /**
  * FR-4: creates one Jira work item per selected proposal, as the current user.
  * The plan is recomputed here, so the client only says which proposals to create.
  */
-export async function createHandovers({ proposalIds, personId, projectKey, absence }) {
+/**
+ * A short code for a drafted plan: which gaps, and who takes each. The agent shows it with the
+ * draft and passes it back on create, so the create step refuses if the plan has changed.
+ */
+export function planCode(plan) {
+  const text = plan
+    .filter((p) => p.candidate && !p.pendingIssueKey)
+    .map((p) => `${p.id}=${p.candidate.personId}`)
+    .sort()
+    .join('|');
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
+  return h.toString(36).toUpperCase().padStart(7, '0').slice(-6);
+}
+
+export async function createHandovers({ proposalIds, personId: requested, projectKey, absence, expectCode }) {
   const settings = await getSettings();
+  const personId = awayIds(requested);
   if (personId) await requireWhatIf(settings);
   const key = projectKey ?? settings.projectKey;
   if (!key) throw new Error('Choose a Jira space for handover work items first.');
   const { dataset } = await loadDataset(settings);
   const plan = planHandovers(dataset, { absentPersonId: personId ?? null });
+  if (expectCode && planCode(plan) !== expectCode) {
+    return { created: [], failed: [], stale: true, code: planCode(plan) };
+  }
   const wanted = plan.filter((p) => proposalIds.includes(p.id) && !p.pendingIssueKey && p.candidate);
   const away = personId ? describeAbsence(absence) : '';
   const dueDate = personId ? handoverDueDate(absence) : null;

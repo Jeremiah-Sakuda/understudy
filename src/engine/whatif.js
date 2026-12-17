@@ -2,15 +2,19 @@ import { LANES } from './constants.js';
 import { toContributions } from './contributions.js';
 import { coverageFromContributions } from './coverage.js';
 
+const asSet = (ids) => new Set([].concat(ids ?? []).filter(Boolean));
+
 /**
- * Pages whose only creator and editors are this person, runbooks first.
+ * Pages that only the absent people have created or edited, runbooks first.
+ * One id or several (several people away at once).
  */
-export function soleEditorPages(dataset, personId) {
+export function soleEditorPages(dataset, personIds) {
+  const away = asSet(personIds);
   const order = { runbook: 0, architecture: 1, onboarding: 2, reference: 3 };
   return (dataset.pages ?? [])
     .filter((p) => {
-      const touched = new Set([p.createdBy, ...(p.editors ?? []).map((e) => e.personId)].filter(Boolean));
-      return touched.size === 1 && touched.has(personId);
+      const touched = [...new Set([p.createdBy, ...(p.editors ?? []).map((e) => e.personId)].filter(Boolean))];
+      return touched.length > 0 && touched.every((id) => away.has(id));
     })
     .sort((a, b) => (order[a.kind] ?? 9) - (order[b.kind] ?? 9) || a.title.localeCompare(b.title))
     .map((p) => ({ id: p.id, serviceId: p.serviceId, title: p.title, kind: p.kind, url: p.url }));
@@ -21,21 +25,22 @@ export function soleEditorPages(dataset, personId) {
  * Removing the most active person must not lower the bar for everyone else, or a lane could
  * look covered only because its expert is gone. So counts can only fall, never rise.
  */
-export function withoutPerson(coverage, personId) {
+export function withoutPerson(coverage, personIds) {
+  const away = asSet(personIds);
   return {
     ...coverage,
-    excluded: [...(coverage.excluded ?? []), personId],
+    excluded: [...(coverage.excluded ?? []), ...away],
     services: coverage.services.map((s) => {
       const lanes = {};
       for (const lane of LANES) {
         const l = s.lanes[lane];
-        const understudies = l.understudies.filter((u) => u.personId !== personId);
+        const understudies = l.understudies.filter((u) => !away.has(u.personId));
         lanes[lane] = {
           ...l,
           count: understudies.length,
           practiceCount: understudies.filter((u) => u.practice).length,
           understudies,
-          contributors: l.contributors.filter((c) => c.personId !== personId),
+          contributors: l.contributors.filter((c) => !away.has(c.personId)),
         };
       }
       const cov = Math.min(...LANES.map((l) => lanes[l].count));
@@ -49,10 +54,12 @@ export function withoutPerson(coverage, personId) {
  * `gaps` lists the lanes this absence pushes down to zero or one.
  * `holds` lists the lanes where the person currently counts as an understudy.
  */
-export function simulateAbsence(dataset, personId, opts = {}) {
+export function simulateAbsence(dataset, personIds, opts = {}) {
+  const away = asSet(personIds);
+  const personId = [...away].length === 1 ? [...away][0] : [...away];
   const contributions = opts.contributions ?? toContributions(dataset);
   const before = coverageFromContributions(contributions, dataset.services, { now: opts.now, scoring: opts.scoring });
-  const after = withoutPerson(before, personId);
+  const after = withoutPerson(before, [...away]);
 
   const gaps = [];
   const holds = [];
@@ -61,7 +68,7 @@ export function simulateAbsence(dataset, personId, opts = {}) {
     for (const lane of LANES) {
       const b = sBefore.lanes[lane];
       const a = sAfter.lanes[lane];
-      if (b.understudies.some((u) => u.personId === personId)) {
+      if (b.understudies.some((u) => away.has(u.personId))) {
         holds.push({ serviceId: sBefore.id, lane, count: b.count });
       }
       if (a.count < b.count && a.count <= 1) {
@@ -77,6 +84,6 @@ export function simulateAbsence(dataset, personId, opts = {}) {
     after,
     gaps,
     holds,
-    soleEditorPages: soleEditorPages(dataset, personId),
+    soleEditorPages: soleEditorPages(dataset, [...away]),
   };
 }
