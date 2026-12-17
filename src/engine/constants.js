@@ -15,6 +15,9 @@ export const DEFAULT_SCORING = Object.freeze({
   tauDays: 90,
   floor: 1.5,
   relativeShare: 0.25,
+  // A closed handover item is practice, not proof. It fades three times faster than real
+  // work unless the person later does real work in the same lane (then it ages normally).
+  practiceTauDays: 30,
 });
 
 export const DAY_MS = 86_400_000;

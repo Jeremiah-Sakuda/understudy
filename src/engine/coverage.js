@@ -5,6 +5,10 @@ import { toContributions } from './contributions.js';
  * w(p,s,L) = sum over p's contributions c in lane L of service s of exp(-age_c / tau)
  * u(s,L)   = |{ p : w(p,s,L) >= max(floor, relativeShare * max_q w(q,s,L)) }|
  * coverage(s) = min over lanes of u(s,L)
+ *
+ * Practice credit (a closed handover with no real work after it) decays with
+ * practiceTauDays instead of tauDays. An understudy who only qualifies because of
+ * practice credit is flagged `practice: true`, and the lane reports `practiceCount`.
  */
 export function decayWeight(ageDays, tauDays = DEFAULT_SCORING.tauDays) {
   return Math.exp(-Math.max(0, ageDays) / tauDays);
@@ -20,7 +24,7 @@ export function coverageFromContributions(contributions, services, opts = {}) {
   const scoring = { ...DEFAULT_SCORING, ...(opts.scoring ?? {}) };
   const exclude = new Set(opts.exclude ?? []);
 
-  // service -> lane -> person -> weight
+  // service -> lane -> person -> { weight, practice }
   const weights = new Map();
   for (const s of services) {
     weights.set(s.id, Object.fromEntries(LANES.map((l) => [l, new Map()])));
@@ -33,8 +37,10 @@ export function coverageFromContributions(contributions, services, opts = {}) {
     if (!lanes) continue; // unmapped service
     const byPerson = lanes[c.lane];
     if (!byPerson) continue;
-    const w = decayWeight((now - c.t) / DAY_MS, scoring.tauDays);
-    byPerson.set(c.personId, (byPerson.get(c.personId) ?? 0) + w);
+    const tau = c.practice ? scoring.practiceTauDays : scoring.tauDays;
+    const w = decayWeight((now - c.t) / DAY_MS, tau);
+    const prev = byPerson.get(c.personId) ?? { weight: 0, practice: 0 };
+    byPerson.set(c.personId, { weight: prev.weight + w, practice: prev.practice + (c.practice ? w : 0) });
   }
 
   const result = services.map((s) => {
@@ -42,13 +48,16 @@ export function coverageFromContributions(contributions, services, opts = {}) {
     for (const lane of LANES) {
       const byPerson = weights.get(s.id)[lane];
       const contributors = [...byPerson.entries()]
-        .map(([personId, weight]) => ({ personId, weight }))
+        .map(([personId, { weight, practice }]) => ({ personId, weight, practiceWeight: practice }))
         .sort((a, b) => b.weight - a.weight || a.personId.localeCompare(b.personId));
       const leaderWeight = contributors[0]?.weight ?? 0;
       const threshold = Math.max(scoring.floor, scoring.relativeShare * leaderWeight);
-      const understudies = contributors.filter((c) => c.weight >= threshold);
+      const understudies = contributors
+        .filter((c) => c.weight >= threshold)
+        .map((c) => ({ ...c, practice: c.weight - c.practiceWeight < threshold }));
       lanes[lane] = {
         count: understudies.length,
+        practiceCount: understudies.filter((u) => u.practice).length,
         threshold,
         leaderWeight,
         understudies,

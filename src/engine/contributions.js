@@ -9,12 +9,17 @@
  *     pullRequests[]: { id, serviceId, title, url, author, createdAt, reviewers: [{ personId, at }] }
  *     incidents[]:    { id, key, serviceId, title, url, assignee, openedAt, resolver, resolvedAt, pirAuthor, pirAt }
  *     pages[]:        { id, serviceId, title, kind, url, createdBy, createdAt, editors: [{ personId, at }] }
- *     handovers[]:    { id, issueKey, serviceId, lane, personId, summary, closedAt }   (closed only count)
+ *     handovers[]:    { id, issueKey, serviceId, lane, personId, summary, createdAt, closedAt }   (closed only count)
  *   }
  *
  * A person gets at most one contribution per artifact and lane, dated at their latest
  * touch, so a page edited ten times by one person counts once. This keeps the score
  * stable whether a source reports every edit or only "contributed to".
+ *
+ * A closed handover item is "practice": it counts, but it fades fast (practiceTauDays)
+ * unless the same person has real work in the same service and lane dated after the
+ * item was created. Then it is "evidenced" and ages like any other contribution. So a
+ * ticket closed with nothing behind it drops out within weeks, and cannot be gamed.
  */
 
 const KIND_LABELS = {
@@ -71,10 +76,17 @@ export function toContributions(dataset) {
     for (const e of page.editors ?? []) add(e.personId, page.serviceId, 'docs', e.at, 'page_edited', ref);
   }
 
+  const real = [...byKey.values()];
+
   for (const h of dataset.handovers ?? []) {
     if (!h.closedAt) continue;
     const ref = { type: 'handover', id: h.id, title: h.issueKey ? `${h.issueKey} ${h.summary}` : h.summary, url: h.url };
     add(h.personId, h.serviceId, h.lane, h.closedAt, 'handover_closed', ref);
+    const c = byKey.get(`${h.personId}|${h.lane}|handover|${h.id}`);
+    if (!c) continue;
+    const since = Date.parse(h.createdAt ?? h.closedAt);
+    c.evidenced = real.some((r) => r.personId === h.personId && r.serviceId === h.serviceId && r.lane === h.lane && r.t >= since);
+    c.practice = !c.evidenced;
   }
 
   return [...byKey.values()];

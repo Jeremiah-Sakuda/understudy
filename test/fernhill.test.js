@@ -5,6 +5,7 @@ import { computeCoverage, planHandovers, rebaseDataset, simulateAbsence, LANES }
 
 const NOW = Date.parse(fernhill.asOf);
 const MAYA = 'fh-maya';
+const DAY = 86_400_000;
 
 // The table in the PRD's "Fernhill Payments" section.
 const PLANTED = {
@@ -116,3 +117,27 @@ test('the stories hold however late a judge opens the app (sample is rebased to 
   const feb3 = Date.parse('2027-02-03T18:00:00Z');
   assert.deepEqual(counts(computeCoverage(rebaseDataset(fernhill, feb3), { now: feb3 })), PLANTED);
 });
+
+test('a closed handover is practice: it fades within weeks unless real work follows', () => {
+  const plan = planHandovers(fernhill, { now: NOW, absentPersonId: MAYA });
+  const p = plan.find((x) => x.id === 'payments-api:incidents');
+  const createdAt = new Date(NOW - 7 * DAY).toISOString();
+  const handover = { id: 'h1', issueKey: 'FERN-1', serviceId: p.serviceId, lane: p.lane, personId: p.candidate.personId, summary: p.task.title, createdAt, closedAt: new Date(NOW).toISOString() };
+  const lane = (ds, now) => computeCoverage(ds, { now }).services.find((s) => s.id === 'payments-api').lanes.incidents;
+
+  // Closed today with nothing behind it: counts now, flagged as practice.
+  const ds = { ...fernhill, handovers: [handover] };
+  assert.equal(lane(ds, NOW).count, 2);
+  assert.equal(lane(ds, NOW).practiceCount, 1);
+
+  // Six weeks on, still nothing real: practice credit has faded and coverage is back to 1.
+  const later = NOW + 42 * DAY;
+  assert.equal(lane(ds, later).count, 1);
+
+  // But if Ben handles a real payments-api incident after the item was created, the credit sticks.
+  const real = { id: 'inc-real', key: 'INC-999', serviceId: 'payments-api', title: 'Card auth latency', assignee: p.candidate.personId, openedAt: new Date(NOW - 2 * DAY).toISOString() };
+  const evidenced = { ...ds, incidents: [...fernhill.incidents, real] };
+  assert.equal(lane(evidenced, NOW).practiceCount, 0);
+  assert.equal(lane(evidenced, later).count, 2);
+});
+
