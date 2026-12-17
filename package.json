@@ -7,7 +7,8 @@
   "scripts": {
     "test": "node --test --no-warnings",
     "sample": "node --no-warnings scripts/generate-sample.js",
-    "report": "node --no-warnings scripts/report.js"
+    "report": "node --no-warnings scripts/report.js",
+    "check": "node --no-warnings scripts/check.js"
   },
   "dependencies": {
     "@forge/api": "^8.6.1",
@@ -18,5 +19,8 @@
     "@forge/sql": "^4.0.13",
     "@forge/teamwork-graph": "^5.5.0",
     "react": "^18.3.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }

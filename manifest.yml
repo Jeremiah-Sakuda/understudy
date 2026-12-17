@@ -1,0 +1,161 @@
+modules:
+  jira:globalPage:
+    - key: understudy-page
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: Understudy
+
+  graph:connector:
+    - key: fernhill-sample
+      name: Fernhill sample
+      icons:
+        light: resource:icons;connector-light.svg
+        dark: resource:icons;connector-dark.svg
+      objectTypes:
+        - atlassian:software-service
+        - atlassian:repository
+        - atlassian:pull-request
+        - atlassian:document
+        - atlassian:work-item
+      capabilities:
+        replicatesPermissions: false
+        syncFidelity: upsert
+        supportsIncrementalSync: false
+      datasource:
+        onConnectionChange:
+          function: connector-change
+
+  scheduledTrigger:
+    - key: nightly-recompute
+      function: nightly
+      interval: day
+
+  trigger:
+    - key: handover-item-changed
+      function: issue-event
+      events:
+        - avi:jira:updated:issue
+        - avi:jira:deleted:issue
+    - key: app-lifecycle
+      function: lifecycle
+      events:
+        - avi:forge:installed:app
+        - avi:forge:upgraded:app
+
+  rovo:agent:
+    - key: understudy-agent
+      name: Understudy
+      description: Answers who could step in for a service, what happens if someone steps away, and drafts a handover.
+      prompt: |
+        You are Understudy, an assistant for engineering managers. You answer three kinds of questions
+        about service coverage: who could step in for a service, what would happen if a person stepped
+        away, and what a handover for a person should contain.
+
+        Coverage counts, for each service, how many people have recent work in three lanes: code
+        (authored or reviewed pull requests), incidents (handled incidents or wrote their reviews) and
+        docs (created or edited pages). A service's coverage is its weakest lane.
+
+        Always call an action to get the facts; never guess names or numbers. Quote the action's answer
+        in plain sentences. Never rank people against each other and never describe anyone's
+        performance: coverage is about services, not about people. If what-if is turned off, say so.
+        When someone asks to create work items, tell them to open Understudy in Jira and use
+        "Create work items" on the handover plan.
+      conversationStarters:
+        - Who could cover ledger next week?
+        - What happens if Maya steps away?
+        - Draft a handover for Maya
+      actions:
+        - get-service-coverage
+        - simulate-absence
+        - draft-handover
+
+  action:
+    - key: get-service-coverage
+      name: Get service coverage
+      function: agent-coverage
+      actionVerb: GET
+      description: Returns, for one service, how many people could step in on code, incidents and docs, and who they are.
+      inputs:
+        service:
+          title: Service
+          type: string
+          required: true
+          description: The service name, for example payments-api or ledger.
+    - key: simulate-absence
+      name: Simulate an absence
+      function: agent-absence
+      actionVerb: GET
+      description: Returns which service lanes would fall to one person or nobody if this person stepped away, and the pages only they have edited.
+      inputs:
+        person:
+          title: Person
+          type: string
+          required: true
+          description: The person's name, for example Maya or Maya Lindqvist.
+    - key: draft-handover
+      name: Draft a handover
+      function: agent-handover
+      actionVerb: GET
+      description: Drafts handover tasks, each with a suggested understudy, for a person's absence, or for current gaps if no person is given.
+      inputs:
+        person:
+          title: Person
+          type: string
+          required: false
+          description: The person who is stepping away. Leave empty for the current gaps.
+
+  sql:
+    - key: main
+      engine: mysql
+
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: nightly
+      handler: index.nightly
+    - key: issue-event
+      handler: index.onIssueEvent
+    - key: lifecycle
+      handler: index.onLifecycle
+    - key: connector-change
+      handler: index.connectorChange
+    - key: agent-coverage
+      handler: index.agentCoverage
+    - key: agent-absence
+      handler: index.agentAbsence
+    - key: agent-handover
+      handler: index.agentHandover
+
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+  - key: icons
+    path: static/icons
+
+permissions:
+  scopes:
+    # Jira: read projects and work, create and read handover items, look up names.
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    # Forge storage (KVS for connector status).
+    - storage:app
+    # graph:connector ingestion of the Fernhill sample.
+    - read:object:jira
+    - write:object:jira
+    - delete:object:jira
+    # Teamwork Graph reads, one granular scope per object type queried.
+    - read:graph:user:atlassian
+    - read:graph:pull-request:external
+    - read:graph:repository:external
+    - read:graph:document:external
+    - read:graph:work-item:external
+    - read:graph:service:external
+    - read:graph:page:confluence
+
+app:
+  runtime:
+    name: nodejs22.x
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
