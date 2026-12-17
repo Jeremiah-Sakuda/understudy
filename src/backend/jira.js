@@ -28,7 +28,7 @@ async function issueTypeFor(projectKey) {
 const paragraph = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
 
 /** Creates one handover work item as the current user. */
-export async function createHandoverIssue({ projectKey, summary, lines, labels, assigneeAccountId }) {
+export async function createHandoverIssue({ projectKey, summary, lines, labels, assigneeAccountId, dueDate }) {
   const type = await issueTypeFor(projectKey);
   if (!type) throw new Error(`Project ${projectKey} has no issue type that can hold a handover.`);
   const fields = {
@@ -39,6 +39,7 @@ export async function createHandoverIssue({ projectKey, summary, lines, labels, 
     description: { type: 'doc', version: 1, content: lines.map(paragraph) },
   };
   if (assigneeAccountId) fields.assignee = { accountId: assigneeAccountId };
+  if (dueDate) fields.duedate = dueDate;
   const res = await api.asUser().requestJira(route`/rest/api/3/issue`, {
     method: 'POST',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
@@ -48,9 +49,11 @@ export async function createHandoverIssue({ projectKey, summary, lines, labels, 
   try {
     body = await ok(res, 'Create work item');
   } catch (err) {
-    // Fictional or unassignable people: retry without an assignee rather than fail the plan.
-    if (!assigneeAccountId) throw err;
+    // Fictional or unassignable people, or a space without a due date field: retry with the
+    // essentials rather than fail the plan.
+    if (!assigneeAccountId && !dueDate) throw err;
     delete fields.assignee;
+    delete fields.duedate;
     const retry = await api.asUser().requestJira(route`/rest/api/3/issue`, {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
@@ -58,6 +61,15 @@ export async function createHandoverIssue({ projectKey, summary, lines, labels, 
     });
     body = await ok(retry, 'Create work item');
   }
+  // Marks the item so the issue panel shows only on handover items (displayConditions).
+  await api
+    .asUser()
+    .requestJira(route`/rest/api/3/issue/${body.id}/properties/understudy.handover`, {
+      method: 'PUT',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(true),
+    })
+    .catch(() => null);
   return { id: String(body.id), key: body.key };
 }
 

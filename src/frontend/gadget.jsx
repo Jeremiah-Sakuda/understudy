@@ -56,10 +56,12 @@ function Gadget() {
         </Text>
       )}
       {d.mode === 'sample' && <Text size="small">Sample data: {d.company}, a fictional team.</Text>}
-      {url && (
+      {url ? (
         <Link href={url} openNewTab={false}>
           Open Understudy
         </Link>
+      ) : (
+        <Text size="small">Open Understudy from the Apps menu for the full map.</Text>
       )}
     </Stack>
   );

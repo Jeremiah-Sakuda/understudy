@@ -25,6 +25,11 @@ modules:
       render: native
       title: Understudy handover
       icon: resource:icons;connector-light.svg
+      displayConditions:
+        entityPropertyEqualTo:
+          entity: issue
+          propertyKey: understudy.handover
+          value: 'true'
 
   graph:connector:
     - key: fernhill-sample

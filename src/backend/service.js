@@ -178,17 +178,39 @@ async function requireWhatIf(settings) {
   if (!settings.whatIfEnabled) throw new Error('An admin has turned off what-if for this site.');
 }
 
-export async function whatIf({ personId, reason }, { accountId } = {}) {
+const shortDate = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+/** "Jan 4 to Feb 15, parental leave" from an optional { reason, from, to }. */
+export function describeAbsence(absence) {
+  if (!absence) return '';
+  const { reason, from, to } = absence;
+  const when = from && to ? `${shortDate(from)} to ${shortDate(to)}` : from ? `from ${shortDate(from)}` : to ? `until ${shortDate(to)}` : '';
+  return [when, reason ? reason.toLowerCase() : ''].filter(Boolean).join(', ');
+}
+
+/** Due date for handover items: a week before the absence starts, if that is still ahead. */
+export function handoverDueDate(absence, now = Date.now()) {
+  if (!absence?.from) return null;
+  const due = Date.parse(`${absence.from}T12:00:00Z`) - 7 * 86_400_000;
+  if (Number.isNaN(due)) return null;
+  const today = new Date(now).toISOString().slice(0, 10);
+  const d = new Date(due).toISOString().slice(0, 10);
+  return d > today ? d : null;
+}
+
+export async function whatIf({ personId, reason, from, to }, { accountId } = {}) {
   const settings = await getSettings();
   await requireWhatIf(settings);
   const { dataset } = await loadDataset(settings);
   if (!dataset.people.some((p) => p.id === personId)) throw new Error('That person is not in this data.');
-  await addAudit({ accountId, action: 'what-if', subject: `${personName(dataset, personId)}${reason ? ` (${reason})` : ''}` }).catch(() => {});
+  const absence = describeAbsence({ reason, from, to });
+  await addAudit({ accountId, action: 'what-if', subject: `${personName(dataset, personId)}${absence ? ` (${absence})` : ''}` }).catch(() => {});
   const sim = simulateAbsence(dataset, personId);
   const plan = planHandovers(dataset, { absentPersonId: personId });
   return {
     personId,
     personName: personName(dataset, personId),
+    absence: absence || null,
     services: publicCoverage(sim.after),
     before: publicCoverage(sim.before),
     gaps: sim.gaps,
@@ -209,7 +231,7 @@ export async function getPlan({ personId } = {}) {
  * FR-4: creates one Jira work item per selected proposal, as the current user.
  * The plan is recomputed here, so the client only says which proposals to create.
  */
-export async function createHandovers({ proposalIds, personId, projectKey }) {
+export async function createHandovers({ proposalIds, personId, projectKey, absence }) {
   const settings = await getSettings();
   if (personId) await requireWhatIf(settings);
   const key = projectKey ?? settings.projectKey;
@@ -217,6 +239,8 @@ export async function createHandovers({ proposalIds, personId, projectKey }) {
   const { dataset } = await loadDataset(settings);
   const plan = planHandovers(dataset, { absentPersonId: personId ?? null });
   const wanted = plan.filter((p) => proposalIds.includes(p.id) && !p.pendingIssueKey && p.candidate);
+  const away = personId ? describeAbsence(absence) : '';
+  const dueDate = personId ? handoverDueDate(absence) : null;
 
   const created = [];
   const failed = [];
@@ -226,7 +250,10 @@ export async function createHandovers({ proposalIds, personId, projectKey }) {
     const lines = [
       p.task.detail,
       `Understudy: ${p.candidate.name}. ${p.mentor ? `Mentor: ${p.mentor.name}.` : ''}`.trim(),
-      `Why: ${p.serviceName} ${LANE_LABELS[p.lane].toLowerCase()} ${p.after === 0 ? 'would have nobody who could step in' : 'would rest on one person'}.`,
+      `Why: ${p.serviceName} ${LANE_LABELS[p.lane].toLowerCase()} ${p.after === 0 ? 'would have nobody who could step in' : 'would rest on one person'}${
+        personId ? ` while ${personName(dataset, personId)} is away${away ? ` (${away})` : ''}` : ''
+      }.`,
+      ...(dueDate ? [`Aim to finish by ${shortDate(dueDate)}, a week before the absence starts.`] : []),
       'When this work item is done, Understudy counts it as practice in that lane. Practice fades within weeks unless real work in the lane follows, so the goal is the real exposure, not the ticket.',
     ];
     if (settings.mode === 'sample') lines.push('Sample data: the people named here are fictional members of Fernhill Payments.');
@@ -237,6 +264,7 @@ export async function createHandovers({ proposalIds, personId, projectKey }) {
         lines,
         labels: ['understudy', `understudy-${p.lane}`, `understudy-${p.serviceId}`.slice(0, 255)],
         assigneeAccountId: candidate?.accountId ?? null,
+        dueDate,
       });
       await insertHandover(settings.mode, {
         id: `h-${issue.id}`,

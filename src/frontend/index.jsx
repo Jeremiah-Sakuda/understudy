@@ -3,6 +3,7 @@ import ForgeReconciler, {
   Box,
   Button,
   Checkbox,
+  DatePicker,
   DynamicTable,
   EmptyState,
   Heading,
@@ -110,7 +111,7 @@ function Headline({ services }) {
     );
   }
   return (
-    <SectionMessage appearance={none ? 'warning' : 'information'} title={`${plural(atRisk, 'service is', 'services are')} one person or less from trouble`}>
+    <SectionMessage appearance={none ? 'warning' : 'information'} title={`${plural(atRisk, 'service rests', 'services rest')} on one person or nobody`}>
       <Text>
         {none ? `${plural(none, 'lane has', 'lanes have')} nobody who could step in. ` : ''}
         {single ? `${plural(single, 'lane rests', 'lanes rest')} on one person. ` : ''}
@@ -126,8 +127,13 @@ function LaneCell({ service, lane, onOpen }) {
     <Pressable xcss={cellButton} onClick={() => onOpen(service, lane)}>
       <Inline space="space.075" alignBlock="center">
         <CountLozenge count={l.count} />
+        {l.practiceCount > 0 && (
+          <Text size="small" color="color.text.subtle">
+            {l.practiceCount} in practice
+          </Text>
+        )}
         <Text size="small" color="color.text.subtle">
-          {l.practiceCount ? `${l.practiceCount} in practice · ` : ''}Evidence
+          ›
         </Text>
       </Inline>
     </Pressable>
@@ -151,7 +157,7 @@ function CoverageMap({ overview, onOpenCell }) {
       { key: s.coverage * 100 + i, content: <CountLozenge count={s.coverage} bold /> },
     ],
   }));
-  return <DynamicTable caption="Who could step in, by service" head={head} rows={rows} />;
+  return <DynamicTable caption="Who could step in, by service" head={head} rows={rows} defaultSortKey="coverage" defaultSortOrder="ASC" />;
 }
 
 function Legend() {
@@ -188,8 +194,7 @@ function EvidenceModal({ cell, onClose, onPlan }) {
   }));
 
   return (
-    <ModalTransition>
-      <Modal onClose={onClose} width="large">
+    <Modal onClose={onClose} width="large">
         <ModalHeader>
           <ModalTitle>
             {cell.service.name}: {laneName(cell.lane)}
@@ -208,11 +213,7 @@ function EvidenceModal({ cell, onClose, onPlan }) {
               <EmptyState
                 header="No recent work in this lane"
                 description="Nobody has touched this lane in the last few months. A handover gives someone their first real exposure."
-                primaryAction={
-                  <Button appearance="primary" onClick={onPlan}>
-                    Plan a handover
-                  </Button>
-                }
+                primaryAction={<Button onClick={onPlan}>Plan a handover</Button>}
               />
             )}
             {rows.length > 0 && (
@@ -229,8 +230,7 @@ function EvidenceModal({ cell, onClose, onPlan }) {
             Close
           </Button>
         </ModalFooter>
-      </Modal>
-    </ModalTransition>
+    </Modal>
   );
 }
 
@@ -321,7 +321,7 @@ function MyLanes({ mine }) {
 
 // ---------------------------------------------------------------- what-if
 
-function WhatIf({ overview, selected, reason, onSelect, onReason, result, loading, error, onPlan }) {
+function WhatIf({ overview, selected, absence, onSelect, onAbsence, result, loading, error, onPlan }) {
   if (!overview.whatIfEnabled) {
     return (
       <SectionMessage appearance="information" title="Absence planning is off">
@@ -336,23 +336,31 @@ function WhatIf({ overview, selected, reason, onSelect, onReason, result, loadin
       <Inline space="space.200" shouldWrap>
         <Stack space="space.100">
           <Label labelFor="whatif-person">Who will be away?</Label>
-          <Select inputId="whatif-person" options={options} value={value} placeholder="Choose a person" onChange={(o) => onSelect(o?.value ?? null, reason)} />
+          <Select inputId="whatif-person" options={options} value={value} placeholder="Choose a person" onChange={(o) => onSelect(o?.value ?? null)} />
         </Stack>
         <Stack space="space.100">
           <Label labelFor="whatif-reason">Why (optional)</Label>
           <Select
             inputId="whatif-reason"
             options={REASONS}
-            value={REASONS.find((r) => r.value === reason) ?? null}
+            value={REASONS.find((r) => r.value === absence.reason) ?? null}
             placeholder="Holiday, leave…"
             isClearable
-            onChange={(o) => onReason(o?.value ?? null)}
+            onChange={(o) => onAbsence({ reason: o?.value ?? null })}
           />
+        </Stack>
+        <Stack space="space.100">
+          <Label labelFor="whatif-from">Away from (optional)</Label>
+          <DatePicker id="whatif-from" value={absence.from ?? undefined} onChange={(v) => onAbsence({ from: v || null })} />
+        </Stack>
+        <Stack space="space.100">
+          <Label labelFor="whatif-to">Back on (optional)</Label>
+          <DatePicker id="whatif-to" value={absence.to ?? undefined} onChange={(v) => onAbsence({ to: v || null })} />
         </Stack>
       </Inline>
       <Text>
-        Understudy redraws the map without them, so you can cover their areas before they go. Nobody is notified. Admins can see that
-        a plan was run, in Settings.
+        Understudy redraws the map without them, so you can cover their areas before they go. With a start date, handover items are
+        due a week before it. Nobody is notified. Admins can see that a plan was run, in Settings.
       </Text>
       {loading && <Spinner label="Redrawing coverage" />}
       <ErrorMessage error={error} />
@@ -373,7 +381,9 @@ function WhatIfResult({ result, onPlan }) {
   }));
   return (
     <Stack space="space.300">
-      <Heading size="medium">While {result.personName} is away</Heading>
+      <Heading size="medium">
+        While {result.personName} is away{result.absence ? ` (${result.absence})` : ''}
+      </Heading>
       {!result.gaps.length ? (
         <Text>No lane falls to one person or nobody. {result.personName}'s work is already shared.</Text>
       ) : (
@@ -415,7 +425,10 @@ function WhatIfResult({ result, onPlan }) {
 
 // ---------------------------------------------------------------- handover plan
 
-function HandoverPlan({ overview, personId, personName, projects, onCreated, onClearPerson }) {
+function HandoverPlan({ overview, personId: absentId, personName, absence, projects, onCreated }) {
+  const [showCurrent, setShowCurrent] = useState(false);
+  useEffect(() => setShowCurrent(false), [absentId]);
+  const personId = showCurrent ? null : absentId;
   const [plan, setPlan] = useState(null);
   const [checked, setChecked] = useState({});
   const [projectKey, setProjectKey] = useState(overview.projectKey);
@@ -423,27 +436,30 @@ function HandoverPlan({ overview, personId, personName, projects, onCreated, onC
   const [error, setError] = useState(null);
   const [result, setResult] = useState(null);
 
-  const load = useCallback(() => {
-    setPlan(null);
-    setError(null);
-    call('getPlan', personId ? { personId } : {})
+  const load = useCallback(
+    (silent = false) => {
+      if (!silent) setPlan(null);
+      setError(null);
+      call('getPlan', personId ? { personId } : {})
       .then((res) => {
         setPlan(res.plan);
         setChecked(Object.fromEntries(res.plan.filter((p) => !p.pendingIssueKey && p.candidate).map((p) => [p.id, true])));
       })
-      .catch((err) => setError(err.message));
-  }, [personId]);
-  useEffect(load, [load]);
+        .catch((err) => setError(err.message));
+    },
+    [personId],
+  );
+  useEffect(() => load(), [load]);
 
   const chosen = Object.keys(checked).filter((k) => checked[k]);
   const create = async () => {
     setBusy(true);
     setError(null);
     try {
-      const res = await call('createHandovers', { proposalIds: chosen, personId, projectKey });
+      const res = await call('createHandovers', { proposalIds: chosen, personId, projectKey, absence: personId ? absence : null });
       setResult(res);
       onCreated();
-      load();
+      load(true);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -500,20 +516,44 @@ function HandoverPlan({ overview, personId, personName, projects, onCreated, onC
           </Stack>
         ),
       },
+      {
+        key: 'payoff',
+        content: !p.candidate ? (
+          <Text>—</Text>
+        ) : p.projected > p.after ? (
+          <Stack space="space.050">
+            <CountLozenge count={p.projected} />
+            <Text size="small" color="color.text.subtle">
+              as practice at first
+            </Text>
+          </Stack>
+        ) : (
+          <Text size="small">{Math.round(p.progress * 100)}% of the way; needs real work too</Text>
+        ),
+      },
     ],
   }));
+  const open = (plan ?? []).filter((p) => p.candidate && !p.pendingIssueKey);
+  const closes = open.filter((p) => p.projected > p.after).length;
 
   return (
     <Stack space="space.300">
       {personId ? (
         <Inline space="space.100" alignBlock="center">
           <Heading size="medium">Handover for {personName}</Heading>
-          <Button appearance="subtle" onClick={onClearPerson}>
+          <Button appearance="subtle" onClick={() => setShowCurrent(true)}>
             Show current gaps instead
           </Button>
         </Inline>
       ) : (
-        <Heading size="medium">Current gaps</Heading>
+        <Inline space="space.100" alignBlock="center">
+          <Heading size="medium">Current gaps</Heading>
+          {absentId && (
+            <Button appearance="subtle" onClick={() => setShowCurrent(false)}>
+              Back to {personName}'s handover
+            </Button>
+          )}
+        </Inline>
       )}
       <Text>
         Each task gives one person real exposure to a lane. A finished task counts as practice right away, and as full credit once that
@@ -536,10 +576,16 @@ function HandoverPlan({ overview, personId, personName, projects, onCreated, onC
                 { key: 'gap', content: 'Gap' },
                 { key: 'task', content: 'Task' },
                 { key: 'who', content: 'Understudy' },
+                { key: 'payoff', content: 'After the task' },
               ],
             }}
             rows={rows}
           />
+          {open.length > 0 && (
+            <Text>
+              Doing all {open.length}: {closes === open.length ? 'every gap gains a person.' : `${plural(closes, 'gap gains', 'gaps gain')} a person now; ${plural(open.length - closes, 'needs', 'need')} more than one task or some real work in the lane.`}
+            </Text>
+          )}
           <Stack space="space.100">
             <Label labelFor="plan-project">Jira space for the work items</Label>
             <Select
@@ -698,8 +744,8 @@ function Settings({ onChanged }) {
       <ErrorMessage error={error} />
 
       <Stack space="space.100">
-        <Heading size="small">Handover work items</Heading>
-        <Label labelFor="settings-project">Default Jira space</Label>
+        <Heading size="small">Default Jira space</Heading>
+        <Label labelFor="settings-project">Handover work items go here unless you choose another space</Label>
         <Select
           inputId="settings-project"
           options={projectOptions}
@@ -877,7 +923,7 @@ function App() {
   const [projects, setProjects] = useState([]);
 
   const [person, setPerson] = useState(null);
-  const [reason, setReason] = useState(null);
+  const [absence, setAbsenceState] = useState({ reason: null, from: null, to: null });
   const [whatIf, setWhatIf] = useState({ result: null, loading: false, error: null });
 
   const loadOverview = useCallback(async (refresh = false) => {
@@ -892,12 +938,13 @@ function App() {
     }
   }, []);
 
-  const runWhatIf = async (personId, why = reason) => {
+  const runWhatIf = async (personId, abs = absence) => {
     setPerson(personId);
     if (!personId) return setWhatIf({ result: null, loading: false, error: null });
     setWhatIf({ result: null, loading: true, error: null });
     try {
-      setWhatIf({ result: await call('whatIf', { personId, reason: why ?? undefined }), loading: false, error: null });
+      const payload = { personId, reason: abs.reason ?? undefined, from: abs.from ?? undefined, to: abs.to ?? undefined };
+      setWhatIf({ result: await call('whatIf', payload), loading: false, error: null });
     } catch (err) {
       setWhatIf({ result: null, loading: false, error: err.message });
     }
@@ -923,9 +970,18 @@ function App() {
       .catch(() => setProjects([]));
   }, [loadOverview]);
 
+  const setAbsence = (patch) => {
+    const next = { ...absence, ...patch };
+    setAbsenceState(next);
+    if (person) runWhatIf(person, next);
+  };
+
+  /** The demo: Maya's six weeks of parental leave, starting about three weeks from today. */
   const tryDemo = () => {
-    setReason('Parental leave');
-    runWhatIf(DEMO_PERSON, 'Parental leave');
+    const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+    const demo = { reason: 'Parental leave', from: day(21), to: day(63) };
+    setAbsenceState(demo);
+    runWhatIf(DEMO_PERSON, demo);
     setTab(TAB.whatIf);
   };
 
@@ -993,9 +1049,9 @@ function App() {
               <WhatIf
                 overview={overview}
                 selected={person}
-                reason={reason}
-                onReason={setReason}
-                onSelect={runWhatIf}
+                absence={absence}
+                onAbsence={setAbsence}
+                onSelect={(id) => runWhatIf(id)}
                 result={whatIf.result}
                 loading={whatIf.loading}
                 error={whatIf.error}
@@ -1009,9 +1065,9 @@ function App() {
                 overview={overview}
                 personId={overview.whatIfEnabled ? person : null}
                 personName={personName}
+                absence={absence}
                 projects={projects}
                 onCreated={() => loadOverview()}
-                onClearPerson={() => runWhatIf(null)}
               />
             </Box>
           </TabPanel>
@@ -1022,16 +1078,18 @@ function App() {
           </TabPanel>
         </Tabs>
       </Stack>
-      {cell && (
-        <EvidenceModal
-          cell={cell}
-          onClose={() => setCell(null)}
-          onPlan={() => {
-            setCell(null);
-            setTab(TAB.plan);
-          }}
-        />
-      )}
+      <ModalTransition>
+        {cell && (
+          <EvidenceModal
+            cell={cell}
+            onClose={() => setCell(null)}
+            onPlan={() => {
+              setCell(null);
+              setTab(TAB.plan);
+            }}
+          />
+        )}
+      </ModalTransition>
     </Box>
   );
 }

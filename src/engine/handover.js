@@ -125,6 +125,9 @@ export function planHandovers(dataset, opts = {}) {
     if (pick && !pending) load.set(pick.person.id, (load.get(pick.person.id) ?? 0) + 1);
 
     const mentorName = mentorId ? personName(dataset, mentorId) : null;
+    // Payoff if the task is done: one fresh practice contribution (weight 1) for the candidate,
+    // judged against today's bar for this lane.
+    const reaches = Boolean(pick) && pick.inLane + 1 >= laneAfter.threshold;
     return {
       id: `${gap.serviceId}:${gap.lane}`,
       serviceId: gap.serviceId,
@@ -136,6 +139,8 @@ export function planHandovers(dataset, opts = {}) {
       candidate: pick ? { personId: pick.person.id, name: pick.person.name } : null,
       mentor: mentorId ? { personId: mentorId, name: mentorName } : null,
       pendingIssueKey: pending?.issueKey ?? null,
+      projected: reaches ? gap.after + 1 : gap.after,
+      progress: pick ? Math.min(1, Math.round(((pick.inLane + 1) / laneAfter.threshold) * 100) / 100) : 0,
     };
   });
 }

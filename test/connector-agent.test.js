@@ -63,3 +63,13 @@ test('unknown names get a plain answer, not an error', () => {
   assert.match(describeServiceCoverage(fernhill, 'billing', { now: NOW }), /could not find a service called "billing"/);
   assert.match(describeAbsence(fernhill, 'Zed', { now: NOW }), /could not find "Zed"/);
 });
+
+test('absence dates read naturally and due dates land a week before the absence', async () => {
+  const { describeAbsence, handoverDueDate } = await import('../src/backend/service.js');
+  assert.equal(describeAbsence({ reason: 'Parental leave', from: '2027-01-04', to: '2027-02-15' }), 'Jan 4 to Feb 15, parental leave');
+  assert.equal(describeAbsence({ from: '2027-01-04' }), 'from Jan 4');
+  assert.equal(describeAbsence(null), '');
+  const now = Date.parse('2026-12-17T12:00:00Z');
+  assert.equal(handoverDueDate({ from: '2027-01-04' }, now), '2026-12-28');
+  assert.equal(handoverDueDate({ from: '2026-12-20' }, now), null, 'no due date in the past');
+});
