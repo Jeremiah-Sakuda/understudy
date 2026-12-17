@@ -1,38 +1,54 @@
 # Best Agents (Rovo/Assignable) bonus
 
-Understudy includes a Rovo agent that answers coverage questions in chat and can act on the answer: it drafts a handover and, after the user says yes, creates it as Jira work items. It uses the same engine and data as the Jira page. Its four actions and its skill are reusable: other Rovo agents can call them, and outside agents reach the same tools through MCP (docs/BONUS-MCP.md). The core loop on the Jira page never needs the agent.
+Understudy includes a Rovo agent that answers coverage questions in chat and can act on the answer: it drafts a handover and, after the user says yes, creates it as Jira work items. It uses the same engine and data as the Jira page. Its five actions and its skill are reusable: other Rovo agents can call them, and outside agents reach the same tools through MCP (docs/BONUS-MCP.md). The core loop on the Jira page never needs the agent.
 
 ## The agent
 
-`rovo:agent` with key `understudy-agent`. It has four actions and one skill, and these conversation starters:
+`rovo:agent` with key `understudy-agent`. It has five actions and one skill, and these conversation starters:
 
 - "Which services are one person away from trouble?"
 - "Who could cover ledger next week?"
 - "Maya is on leave for six weeks. What do we need to hand over?"
 - "Create the handover for Maya in the OPS space"
+- "Who should review the next ledger pull request?"
 
-Its prompt tells it to call an action for every fact, to answer in plain sentences, and never to rank people or comment on anyone's performance. Coverage is about services, not people. It also sets the order for writes: draft first, show the draft, ask for the Jira space if it isn't known, get an explicit yes, then create and list the work item keys.
+Its prompt tells it to call an action for every fact, to answer in plain sentences, and never to rank people or comment on anyone's performance. Coverage is about services, not people. It also sets the order for writes: draft first, show the draft, ask for the Jira space if it isn't known, get an explicit yes, then create with the draft code and list the work item keys. Several people can be away at once: the agent passes them together, for example "Maya and Ben".
 
 ## Actions
 
 | Action | Verb | Input | Returns |
 |---|---|---|---|
 | `get-service-coverage` | GET | `service` | The service's coverage and weakest lane, and for each lane how many people could step in, who they are, and how many count only through handover practice |
-| `simulate-absence` | GET | `person` | The lanes that would fall to one person or nobody, and the pages only that person has edited |
-| `draft-handover` | GET | `person` (optional) | One task per gap with a suggested understudy and a mentor, or a plan for the current gaps if no person is given. Gaps that already have an open item are marked "Already in progress as KEY". |
-| `create-handover-items` | CREATE | `person` (optional), `space` (Jira space key, optional) | The keys and summaries of the work items it created, or a plain reason it created nothing |
+| `simulate-absence` | GET | `person` (one name or several, such as "Maya and Ben") | The lanes that would fall to one person or nobody while they're all away, and the pages only they have edited |
+| `draft-handover` | GET | `person` (optional, one or several) | One task per gap with a suggested understudy and a mentor, or a plan for the current gaps if no person is given. Gaps that already have an open item are marked "Already in progress as KEY". Ends with a draft code, such as "Draft code ZBWJ2G". |
+| `create-handover-items` | CREATE | `person`, `space` (Jira space key), `draft` (the draft code), all optional | The keys and summaries of the work items it created, or a plain reason it created nothing |
+| `suggest-reviewers` | GET | `service` | For a pull request to that service: one or two people who know the code to review it, plus the person closest to becoming a backup and about how many recent reviews would make them one |
 
 Each action resolves loose input, such as "maya" or "Payments API", to a person or service. When it can't, it answers plainly and lists the services it knows. Each action respects the admin's what-if switch: with it off, coverage answers give counts without names, and absence planning is declined.
 
-The CREATE action recomputes the plan itself, so it creates exactly what the draft showed and skips gaps that already have an open item. It runs as the user, so Jira's permissions decide which spaces it can write to. If no space is given and none is set in Understudy, it asks for one instead of guessing.
+## Confirm before write, enforced in code
+
+The draft code is a short hash of which gaps the draft would fill and who takes each. `create-handover-items` recomputes the plan itself. If the code passed with `draft` no longer matches (someone's work or a work item moved since the draft), it creates nothing and says so, with the new code, so the agent shows the new draft and asks again. So the items created are exactly the ones the user said yes to, and the rule doesn't rest on the prompt alone.
+
+The action also skips gaps that already have an open item, so a repeated call doesn't duplicate work. It runs as the user, so Jira's permissions decide which spaces it can write to. If no space is given and none is set in Understudy, it asks for one instead of guessing.
+
+## Reviewer suggestions
+
+`suggest-reviewers` turns everyday code review into coverage. For ledger on the sample, it answers:
+
+> ledger code: 1 person could step in today.
+> Ask Maya Lindqvist to review: they know this code best.
+> Add Diego Alvarez as a second reviewer to grow coverage: about 2 recent reviews would make them a backup.
+
+A team lead can ask it in Rovo Chat, and a coding agent opening a pull request can call it through MCP to choose whom to tag.
 
 ## The skill
 
-`rovo:skill` with key `service-coverage`, loaded from `skills/service-coverage/SKILL.md` and listed under the agent's `skills`. It declares the four actions as dependencies. The skill holds what any agent needs to use the tools well:
+`rovo:skill` with key `service-coverage`, loaded from `skills/service-coverage/SKILL.md` (version 1.2) and listed under the agent's `skills`. It declares the five actions as dependencies. The skill holds what any agent needs to use the tools well:
 
-- a table from question to tool and inputs (for example, "which services are one person away from trouble" means `draft-handover` with no person)
-- five rules: call a tool for every name and number, never rank people, get a yes before creating anything, respect the what-if switch, and don't invent scores the tools didn't return
-- worked examples, including "Plan Maya's parental leave" and "Yes, put them in OPS"
+- a table from question to tool and inputs (for example, "which services are one person away from trouble" means `draft-handover` with no person, and "who should review a pull request" means `suggest-reviewers`)
+- five rules: call a tool for every name and number, never rank people, get a yes and pass the draft code before creating anything, respect the what-if switch, and don't invent scores the tools didn't return
+- worked examples, including "Plan Maya's parental leave", "Yes, put them in OPS", and a coding agent opening a pull request to ledger
 
 Because the knowledge lives in a skill rather than only in one agent's prompt, another Rovo agent can add the skill and get the same behavior.
 
@@ -40,14 +56,18 @@ Because the knowledge lives in a skill rather than only in one agent's prompt, a
 
 > **Priya:** Maya is on leave for six weeks. What do we need to hand over?
 >
-> **Understudy:** Handover draft for Maya Lindqvist: 1. Pair-review the next ledger pull requests: Diego Alvarez, with Maya Lindqvist. 2. Co-edit the Ledger runbook: Fatima Haddad… 4. Co-edit the Payments API runbook: Tomás Reyes… Which Jira space should I use?
+> **Understudy:** Handover draft for Maya Lindqvist: 1. Pair-review the next ledger pull requests: Diego Alvarez, with Maya Lindqvist. 2. Co-edit the Ledger runbook: Fatima Haddad… 3. Shadow the next payments-api incident: Ben Adeyemi… 4. Co-edit the Payments API runbook: Tomás Reyes… Which Jira space should I use?
 >
 > **Priya:** OPS. Go ahead.
 >
 > **Understudy:** Created 4 work items in OPS: OPS-12: Pair-review the next ledger pull requests (Diego Alvarez)…
+>
+> **Priya:** What if Ben is out over the holidays too?
+>
+> **Understudy:** While Maya Lindqvist and Ben Adeyemi are away: ledger code would go from 1 to 0 (nobody left)… Pages only Maya Lindqvist and Ben Adeyemi have edited: Ledger runbook, Payments API runbook, Reconciliation guide, Settlement FAQ.
 
-The answers are the action's own sentences; the agent adds no numbers of its own.
+The answers are the action's own sentences; the agent adds no numbers of its own. The draft code appears at the end of the draft and is passed back on create; the agent doesn't need to dwell on it.
 
 ## Why an agent fits here
 
-The moments that trigger Understudy are conversational. "Who could cover ledger next week?" comes up in a planning chat, not on a dashboard. The agent answers where the question is asked, from the same numbers the manager would see on the map, and now it can finish the job: the handover is created in the same conversation, with the user's confirmation, instead of sending them to another screen.
+The moments that trigger Understudy are conversational. "Who could cover ledger next week?" comes up in a planning chat, and "who should review this?" comes up while opening a pull request, not on a dashboard. The agent answers where the question is asked, from the same numbers the manager would see on the map, and it can finish the job: the handover is created in the same conversation, with the user's confirmation checked in code, instead of sending them to another screen.

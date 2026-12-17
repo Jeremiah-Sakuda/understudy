@@ -51,7 +51,7 @@ Things that could slow review (**verify**):
 ### Highlights
 
 1. **See who could step in, service by service.** One map shows every service with three lanes: code, incidents and docs. The riskiest services come first, and every count opens the pull requests, incidents and pages behind it.
-2. **Plan an absence before it starts.** Pick who will be away, for leave, a holiday or a rotation change. Understudy shows which lanes fall to one person or nobody and which pages only they have edited, then proposes a handover with a named understudy and mentor for each gap.
+2. **Plan an absence before it starts.** Pick who will be away (one person or several, with dates), for leave, a holiday or a rotation change. Understudy shows which lanes fall to one person or nobody and which pages only they have edited, then proposes a handover with a named understudy and mentor for each gap.
 3. **Turn gaps into practice that counts.** Create the handover as Jira work items in one click, or from the Rovo agent. A finished item counts as practice, and counts in full once the understudy does real work in that lane. Coverage on the map moves as the work happens.
 
 ### Full description
@@ -62,7 +62,9 @@ Counts come from recent work, not from ownership fields. Understudy reads pull r
 
 When someone will be away, plan the absence: the map redraws without them, and Understudy drafts one concrete task per gap, such as shadowing the next incident, pair-reviewing pull requests or co-editing the runbook. Create the tasks as Jira work items, and each item's panel shows the gap it closes. A closed handover counts as practice and fades within weeks unless the understudy does real work in that lane, so coverage follows real exposure, not closed tickets.
 
-The same tools work in Rovo, through the Understudy agent and a reusable skill, and in outside agents through the Atlassian MCP server.
+Each night, if a lane drops to one person or nobody, Understudy comments on one coverage watch work item that managers can follow.
+
+The same tools work in Rovo, through the Understudy agent and a reusable skill, and in outside agents through the Atlassian MCP server. They can also suggest who should review a pull request, so everyday review grows coverage.
 
 Understudy is service-first: no screen ranks people, absence plans are logged for admins, and an admin can turn absence planning off for the site. It ships with a fictional sample company, so it works the moment it's installed. It runs entirely on Atlassian: no external hosts, and no data leaves Atlassian.
 
@@ -90,16 +92,18 @@ Understudy is a Forge app for Jira Cloud, made by <your name>. This policy expla
 
 **What it stores.**
 
-- Settings: the data mode, the default Jira space, the service map and the what-if switch.
+- Settings: the data mode, the default Jira space, the service map, the what-if switch, the alert switch and the key of the coverage watch work item.
 - Handover records: the Jira work item ID and key, the service and lane, the understudy's account ID and name, and when the item was created and closed.
 - Coverage snapshots: counts per service and lane, with no names.
 - A cache of what it read: people's account IDs and names, and the titles, links and dates of their work, so the page loads fast and scheduled recomputes can run.
-- A log of absence plans: when a plan was run, the account ID of who ran it, the name of the person it was for, and the optional reason. It keeps the latest 500 entries; admins see the last 20.
+- A log of absence plans: when a plan was run, the account ID of who ran it, the names of the people it was for, and the optional reason and dates. It keeps the latest 500 entries; admins see the last 20.
 - The sample connector's status. The sample company is fictional.
+
+**What it writes.** Handover work items, created as the user who asks, with an issue property that marks them as handover items. If alerts are on, the app itself comments on one "Understudy coverage watch" work item in the default Jira space when coverage drops. Those comments name services and lanes, not people.
 
 **What it doesn't do.** No analytics, tracking, cookies or advertising. No data is sold or shared with third parties. Understudy calls no AI model itself; the Understudy Rovo agent and MCP tools run inside Atlassian Rovo and the Atlassian MCP server under Atlassian's terms.
 
-**Who can see it.** People on your site who can open the app. Absence planning names one person at a time, and only Jira admins see the log. A Jira admin can turn absence planning off, which also hides names in the evidence lists.
+**Who can see it.** People on your site who can open the app. Absence planning names only the people it was run for, and only Jira admins see the log. Alert comments are visible to anyone who can see the coverage watch work item, and they name services and lanes, not people. A Jira admin can turn absence planning off, which also hides names in the evidence lists.
 
 **Deletion.** When the app is uninstalled, Forge deletes the app's stored data according to Atlassian's Forge data-retention rules (**verify** the period). To remove data sooner, contact <support email>.
 
@@ -107,7 +111,7 @@ Understudy is a Forge app for Jira Cloud, made by <your name>. This policy expla
 
 ## Data handling statement (short form)
 
-Understudy stores all data in Atlassian's Forge platform (Forge SQL and Forge KVS) for the installing site: settings, handover records, coverage snapshots (counts only), a cache of Teamwork Graph and Jira reads, and a log of absence plans. No data leaves Atlassian. The app has no external hosts, no analytics and no third-party processors. Forge deletes the data after uninstall.
+Understudy stores all data in Atlassian's Forge platform (Forge SQL and Forge KVS) for the installing site: settings, handover records, coverage snapshots (counts only), a cache of Teamwork Graph and Jira reads, and a log of absence plans. In Jira it writes handover work items as the user, and, if alerts are on, comments as the app on one coverage watch work item in the default space. No data leaves Atlassian. The app has no external hosts, no analytics and no third-party processors. Forge deletes the data after uninstall.
 
 ## Security and privacy questionnaire (draft answers)
 
@@ -123,8 +127,8 @@ Understudy stores all data in Atlassian's Forge platform (Forge SQL and Forge KV
 | Data retention | Settings and handover records until uninstall. Snapshots are pruned to the most recent ones per mode. The absence-plan log keeps the latest 500 entries. Cached reads are replaced on each read. |
 | Deletion on uninstall | By the Forge platform (**verify** the period). |
 | Personal data reporting API | Implemented: a weekly scheduled trigger reports stored account IDs and erases or refreshes them as Atlassian answers. |
-| Admin controls | A Jira admin can turn absence planning off, and an org or site admin controls whether the MCP tools are exposed. |
-| Authentication | Forge handles it. Graph and Jira reads run as the signed-in user; triggers run as the app. |
+| Admin controls | A Jira admin can turn absence planning and coverage alerts off, and an org or site admin controls whether the MCP tools are exposed. |
+| Authentication | Forge handles it. Graph and Jira reads run as the signed-in user; triggers run as the app, including the nightly alert comment. |
 | Logging | Forge platform logs only. The app doesn't log personal data on purpose (**verify** by reading `npx forge logs` once). |
 | Security contact and vulnerability reports | <security email>. No bug bounty. |
 | Certifications | None. |
