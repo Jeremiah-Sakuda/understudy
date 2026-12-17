@@ -115,3 +115,11 @@ test('reviewers leave out people who are away', async () => {
   assert.doesNotMatch(r, /Ask Maya/);
   assert.match(r, /Add Diego Alvarez as a second reviewer/);
 });
+
+test('reviewers spread the load: the person a service leans on is not asked when others can review', async () => {
+  const { suggestReviewers } = await import('../src/engine/index.js');
+  const now = Date.parse(fernhill.asOf);
+  const r = suggestReviewers(fernhill, 'payments-api', { now });
+  assert.equal(r.available, 4);
+  assert.notEqual(r.experts[0].personId, 'fh-maya');
+});

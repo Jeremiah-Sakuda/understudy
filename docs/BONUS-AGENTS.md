@@ -22,7 +22,7 @@ Its prompt tells it to call an action for every fact, to answer in plain sentenc
 | `simulate-absence` | GET | `person` (one name or several, such as "Maya and Ben") | The lanes that would fall to one person or nobody while they're all away, and the pages only they have edited |
 | `draft-handover` | GET | `person` (optional, one or several) | One task per gap with a suggested understudy and a mentor, or a plan for the current gaps if no person is given. Gaps that already have an open item are marked "Already in progress as KEY". Ends with a draft code, such as "Draft code ZBWJ2G". |
 | `create-handover-items` | CREATE | `draft` (the draft code, required); `person`, `space` (Jira space key), `reason`, `from`, `to` (YYYY-MM-DD), optional; with a start date, items are due a week before it | The keys and summaries of the work items it created, or a plain reason it created nothing |
-| `suggest-reviewers` | GET | `service` | For a pull request to that service: one or two people who know the code to review it, plus the person closest to becoming a backup and about how many recent reviews would make them one |
+| `suggest-reviewers` | GET | `service` | For a pull request to that service: one person who knows the code to review it (with several, the one with the least recent work across the service, to spread the load), plus the person closest to becoming a backup and about how many recent reviews would make them one |
 
 Each action resolves loose input, such as "maya" or "Payments API", to a person or service. When it can't, it answers plainly and lists the services it knows. Each action respects the admin's what-if switch: with it off, coverage answers give counts without names, and absence planning is declined.
 
@@ -37,7 +37,7 @@ The action also skips gaps that already have an open item, so a repeated call do
 `suggest-reviewers` turns everyday code review into coverage. For ledger on the sample, it answers:
 
 > ledger code: 1 person could step in today.
-> Ask Maya Lindqvist to review: they know this code best.
+> Ask Maya Lindqvist to review: they are the only one who knows this code, so the second reviewer matters more than usual.
 > Add Diego Alvarez as a second reviewer to grow coverage: about 2 recent reviews would make them a backup.
 
 A team lead can ask it in Rovo Chat, and a coding agent opening a pull request can call it through MCP to choose whom to tag.

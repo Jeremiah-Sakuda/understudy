@@ -181,7 +181,13 @@ export function describeReviewers(dataset, serviceQuery, { now, away } = {}) {
     : '';
   const lines = [`${svc.name} code: ${n === 0 ? 'nobody' : n === 1 ? '1 person' : `${n} people`} could step in${awayText}.`];
   if (!r.experts.length) lines.push('Ask whoever has touched this code most recently, and tell the team: this is a gap.');
-  if (r.experts.length) lines.push(`Ask ${list(r.experts.map((e) => e.name))} to review: they know this code best.`);
+  if (r.experts.length) {
+    lines.push(
+      n === 1
+        ? `Ask ${r.experts[0].name} to review: they are the only one who knows this code, so the second reviewer matters more than usual.`
+        : `Ask ${r.experts[0].name} to review: one of ${n} who know this code, picked to spread reviews so no one carries them all.`,
+    );
+  }
   if (r.learner) {
     lines.push(
       `Add ${r.learner.name} as a second reviewer to grow coverage: about ${r.learner.reviewsToQualify} recent ${r.learner.reviewsToQualify === 1 ? 'review' : 'reviews'} would make them a backup.`,

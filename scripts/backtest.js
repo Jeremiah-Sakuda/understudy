@@ -17,6 +17,8 @@ let hitExposure = 0;
 let hitIncidents = 0;
 let hitCode = 0;
 let flaggedSingle = 0;
+let naiveHit = 0;
+let naiveSingleHit = 0;
 let singleHandledBySame = 0;
 const misses = [];
 
@@ -35,9 +37,19 @@ for (const inc of incidents) {
   else misses.push(`${inc.key} ${inc.serviceId}: handled by ${handler}, not yet an incidents understudy`);
   if (inLane('code')) hitCode++;
   if (cov.lanes.incidents.contributors.some((c) => c.personId === handler)) hitExposure++;
+  // Naive baseline: whoever has handled the most of this service's incidents so far (all time, no decay).
+  const tally = {};
+  for (const x of fernhill.incidents) {
+    if (x.serviceId !== inc.serviceId || Date.parse(x.openedAt) > t) continue;
+    const who = x.resolver ?? x.assignee;
+    if (who) tally[who] = (tally[who] ?? 0) + 1;
+  }
+  const naive = Object.entries(tally).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0];
+  if (naive === handler) naiveHit++;
   if (cov.lanes.incidents.count === 1) {
     flaggedSingle++;
     if (cov.lanes.incidents.understudies[0].personId === handler) singleHandledBySame++;
+    if (naive === handler) naiveSingleHit++;
   }
 }
 
@@ -49,4 +61,6 @@ console.log(`Handled by someone a code-only view would list (code lane understud
 console.log(
   `When the incidents lane said "one person", that person handled it: ${singleHandledBySame} of ${flaggedSingle} (${pct(singleHandledBySame, flaggedSingle)})`,
 );
+console.log(`Naive baseline, "the top handler so far" handled it:            ${naiveHit} of ${scored} (${pct(naiveHit, scored)})`);
+console.log(`  ...on the incidents the lane flagged as "one person":         ${naiveSingleHit} of ${flaggedSingle} (${pct(naiveSingleHit, flaggedSingle)})`);
 if (misses.length) console.log(`\nMisses (first 8):\n  ${misses.slice(0, 8).join('\n  ')}`);

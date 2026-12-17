@@ -18,6 +18,9 @@ export const DEFAULT_SCORING = Object.freeze({
   // A closed handover item is practice, not proof. It fades three times faster than real
   // work unless the person later does real work in the same lane (then it ages normally).
   practiceTauDays: 30,
+  // However many handover items someone closes in one lane, practice adds at most this much
+  // weight there: closing ten tickets is not ten incidents.
+  practiceCap: 1,
 });
 
 export const DAY_MS = 86_400_000;

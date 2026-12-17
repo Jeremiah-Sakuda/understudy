@@ -163,3 +163,26 @@ test('several people away at once: gaps add up and nobody away is proposed', () 
   assert.ok(plan.length >= 4);
   for (const p of plan) assert.ok(!both.includes(p.candidate?.personId), `${p.id} not given to someone who is away`);
 });
+
+test('closing many handover items does not farm coverage: practice is capped per lane', () => {
+  const at = new Date(NOW - DAY).toISOString();
+  const farmed = {
+    ...fernhill,
+    handovers: [
+      ...fernhill.handovers,
+      ...Array.from({ length: 10 }, (_, i) => ({
+        id: `farm-${i}`,
+        issueKey: `OPS-${900 + i}`,
+        serviceId: 'payments-api',
+        lane: 'incidents',
+        personId: 'fh-chloe',
+        createdAt: at,
+        closedAt: at,
+      })),
+    ],
+  };
+  const lane = computeCoverage(farmed, { now: NOW }).services.find((s) => s.id === 'payments-api').lanes.incidents;
+  const chloe = lane.contributors.find((c) => c.personId === 'fh-chloe');
+  assert.ok(chloe.practiceWeight <= 1 + 1e-9, 'practice adds at most 1');
+  assert.ok(!lane.understudies.some((u) => u.personId === 'fh-chloe'), 'ten closed tickets alone do not make an understudy');
+});

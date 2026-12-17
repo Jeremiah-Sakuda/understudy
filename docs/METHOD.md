@@ -63,11 +63,23 @@ What this does and doesn't show: the sample is designed, so this checks that the
 | Someone with earlier incident work on that service | 29 (97%) |
 | Someone a code-only view would list (a code-lane understudy) | 24 (80%) |
 | Someone already past the incidents bar | 8 (27%) |
+| The one person, when the lane said "one person" | 5 of 16 (31%) |
+| Naive baseline: whoever had handled the most so far | 11 (37%) |
+| Naive baseline, on the 16 incidents flagged "one person" | 7 of 16 (44%) |
 
 How to read it:
 
+- **Understudy is not a "who answers next" predictor, and the naive baseline beats it at that.** Whoever has handled the most incidents so far is the likeliest next handler (37% against 27%). Understudy asks a different question: how many people have *recent, repeated* exposure, so that one absence doesn't leave nobody. A lane flagged "one person" whose incidents still get picked up by others (11 of 16 here) is the pattern the flag is for. Those responders hadn't cleared the bar, so they were working without recent practice. Whether that hurts (slower resolution, more escalations) is what a real validation would measure. The sample has no resolution times, so this replay can't.
 - **The bar is strict for quiet lanes.** The sample has about eight incidents per service in six months. Mid-history, few people have two recent incidents and a quarter of the leader's, so most incidents went to someone with *some* exposure who hadn't yet cleared the bar. That is what Understudy is meant to flag: a lane where people respond without recent, repeated practice. It also means a quiet, well-run service can read "nobody" in incidents. The fix the app proposes is practice: "shadow the next incident".
 - **It is not evidence of predictive accuracy.** The sample is a demo world built to show a specific end state, not a team's real history. Validating the model needs a real team's history: replaying a past absence and checking that the flagged lanes were the ones that hurt. That is future work. It needs live data the author doesn't have.
+
+## Practice can't be farmed
+
+A closed handover item adds practice credit, and practice adds at most 1 to a person's weight in a lane (`practiceCap`), however many items they close. That cap is enough for a handover to tip someone already close to the bar, which is the point. It is never enough to make an understudy out of tickets alone: the bar's floor is 1.5. A test closes ten items for one person in one lane and checks they don't become an understudy.
+
+## Names in suggestions
+
+The coverage map holds counts and never ranks people. Two outputs do name people, because they're suggestions for a manager to act on. The handover plan suggests who could take each gap, and reviewer suggestions name one person who knows the code and one learner. Choosing who is "closest to becoming a backup" is a soft ranking within one lane, and we say so. Neither output shows weights or scores. Both are shown only to whoever asks. The reviewer suggestion picks the qualified person with the least recent work across the service, so it doesn't pile reviews on the person the service already leans on.
 
 ## Several people away at once
 

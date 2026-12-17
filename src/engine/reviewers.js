@@ -15,7 +15,14 @@ export function suggestReviewers(dataset, serviceId, { now, scoring, exclude = [
   const nameOf = (id) => dataset.people.find((p) => p.id === id)?.name ?? id;
   const weightIn = (l, id) => service.lanes[l].contributors.find((c) => c.personId === id)?.weight ?? 0;
 
-  const experts = lane.understudies.filter((u) => !skip.has(u.personId)).slice(0, 2).map((u) => ({ personId: u.personId, name: nameOf(u.personId) }));
+  // One expert, chosen to spread the load: the qualified person with the least recent work across
+  // the whole service, so the person the service already leans on (often for incidents) isn't asked.
+  const available = lane.understudies.filter((u) => !skip.has(u.personId));
+  const load = (id) => LANES.reduce((n, l) => n + weightIn(l, id), 0);
+  const experts = [...available]
+    .sort((a, b) => load(a.personId) - load(b.personId) || a.personId.localeCompare(b.personId))
+    .slice(0, 1)
+    .map((u) => ({ personId: u.personId, name: nameOf(u.personId) }));
   const understudyIds = new Set(lane.understudies.map((u) => u.personId));
   const learner = dataset.people
     .filter((p) => !understudyIds.has(p.id) && !skip.has(p.id) && p.canCover !== false)
@@ -30,7 +37,7 @@ export function suggestReviewers(dataset, serviceId, { now, scoring, exclude = [
     serviceId,
     serviceName: service.name,
     count: lane.count,
-    available: lane.understudies.filter((u) => !skip.has(u.personId)).length,
+    available: available.length,
     experts,
     learner: learner
       ? {

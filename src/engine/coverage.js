@@ -9,6 +9,7 @@ import { toContributions } from './contributions.js';
  * Practice credit (a closed handover with no real work after it) decays with
  * practiceTauDays instead of tauDays. An understudy who only qualifies because of
  * practice credit is flagged `practice: true`, and the lane reports `practiceCount`.
+ * Practice adds at most practiceCap weight per person and lane, so it can't be farmed.
  */
 export function decayWeight(ageDays, tauDays = DEFAULT_SCORING.tauDays) {
   return Math.exp(-Math.max(0, ageDays) / tauDays);
@@ -48,7 +49,10 @@ export function coverageFromContributions(contributions, services, opts = {}) {
     for (const lane of LANES) {
       const byPerson = weights.get(s.id)[lane];
       const contributors = [...byPerson.entries()]
-        .map(([personId, { weight, practice }]) => ({ personId, weight, practiceWeight: practice }))
+        .map(([personId, { weight, practice }]) => {
+          const capped = Math.min(practice, scoring.practiceCap);
+          return { personId, weight: weight - practice + capped, practiceWeight: capped };
+        })
         .sort((a, b) => b.weight - a.weight || a.personId.localeCompare(b.personId));
       const leaderWeight = contributors[0]?.weight ?? 0;
       const threshold = Math.max(scoring.floor, scoring.relativeShare * leaderWeight);

@@ -312,7 +312,8 @@ function HowWeCount() {
     <Text size="small" color="color.text.subtle">
       How we count: someone is an understudy in a lane once they have about two pieces of recent work there and at least a quarter of
       the most active person's. Work fades over about three months. A finished handover counts as practice, which fades within weeks
-      unless real work follows.
+      unless real work follows, and closing more handover items adds no more. The headline lists incidents first, then code, then docs:
+      an incident nobody can take hurts soonest.
     </Text>
   );
 }

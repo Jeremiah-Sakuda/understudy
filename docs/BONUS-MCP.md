@@ -25,7 +25,7 @@ Understudy exposes its five coverage tools through the Atlassian MCP server with
 | `simulate-absence` | `person` (one or several, such as "Maya and Ben") | The lanes that would fall to one person or nobody while they're away, and the pages only they have edited | Plan leave or a rotation change from wherever the planning happens |
 | `draft-handover` | `person` (optional) | One task per gap with a suggested understudy and mentor; with no person, the current gaps. Open items are marked in progress. Ends with a draft code. | Turn "who else knows this?" into a list of concrete tasks |
 | `create-handover-items` | `draft` (required); `person`, `space`, `reason`, `from`, `to` (optional) | The Jira work items it created, by key. If the draft code no longer matches the plan, nothing is created. | Finish the job in the same conversation, after the user says yes |
-| `suggest-reviewers` | `service` | One or two people who know the service's code to review, plus the person closest to becoming a backup and about how many recent reviews would make them one | A coding agent opening a pull request picks reviewers so that review spreads knowledge |
+| `suggest-reviewers` | `service` | One person who knows the service's code to review (picked to spread the load), plus the person closest to becoming a backup and about how many recent reviews would make them one | A coding agent opening a pull request picks reviewers so that review spreads knowledge |
 
 Each tool answers in plain sentences, so any client can quote it without knowing Understudy's data model. Loose input such as "maya" or "Payments API" resolves to a person or service; unknown names get a plain answer listing what exists.
 
@@ -34,7 +34,7 @@ Each tool answers in plain sentences, so any client can quote it without knowing
 Most coverage tools live on a dashboard. The moment that spreads code knowledge is the pull request, and that's where coding agents now work. When Claude Code (or Cursor, or VS Code's agent) is about to open a pull request to `ledger`, it can call `suggest-reviewers` and get:
 
 > ledger code: 1 person could step in today.
-> Ask Maya Lindqvist to review: they know this code best.
+> Ask Maya Lindqvist to review: they are the only one who knows this code, so the second reviewer matters more than usual.
 > Add Diego Alvarez as a second reviewer to grow coverage: about 2 recent reviews would make them a backup.
 
 The agent tags both. Maya keeps the change safe, and Diego's review counts toward the code lane, so after about two such reviews ledger code should no longer rest on one person. The skill's examples include this case, so an agent with the skill installed does it without being told which tool to use.
