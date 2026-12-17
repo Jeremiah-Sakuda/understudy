@@ -216,7 +216,13 @@ export async function whatIf({ personId: requested, reason, from, to }, { accoun
   const personId = awayIds(requested);
   if (!personId || personId.some((id) => !dataset.people.some((p) => p.id === id))) throw new Error('That person is not in this data.');
   const absence = describeAbsence({ reason, from, to });
-  await addAudit({ accountId, action: 'what-if', subject: `${personName(dataset, personId)}${absence ? ` (${absence})` : ''}` }).catch(() => {});
+  await addAudit({
+    accountId,
+    action: 'what-if',
+    subject: `${personName(dataset, personId)}${absence ? ` (${absence})` : ''}`,
+    // Adjusting the reason or dates for the same people updates one entry instead of adding many.
+    sameAs: personName(dataset, personId),
+  }).catch(() => {});
   const sim = simulateAbsence(dataset, personId);
   const plan = planHandovers(dataset, { absentPersonId: personId });
   return {
@@ -310,7 +316,7 @@ export async function createHandovers({ proposalIds, personId: requested, projec
         summary,
         createdAt: new Date().toISOString(),
       });
-      created.push({ proposalId: p.id, issueKey: issue.key, summary });
+      created.push({ proposalId: p.id, issueKey: issue.key, summary, dropped: issue.dropped ?? [] });
     } catch (err) {
       failed.push({ proposalId: p.id, error: String(err.message ?? err) });
     }
@@ -410,7 +416,16 @@ export async function updateSettings(patch) {
     if ('serviceMap' in patch) allowed.serviceMap = validateServiceMap(patch.serviceMap);
     if ('alertsEnabled' in patch) allowed.alertsEnabled = Boolean(patch.alertsEnabled);
   }
-  const settings = await saveSettings(allowed);
+  let settings = await saveSettings(allowed);
+  // Create the coverage watch item now, as the person who set this up, so the nightly job
+  // (which runs as the app) only has to comment on it.
+  if (settings.alertsEnabled && settings.projectKey && !settings.watchIssueKey && ('alertsEnabled' in allowed || 'projectKey' in allowed)) {
+    try {
+      settings = await saveSettings({ watchIssueKey: await createWatchIssue(settings.projectKey, { asUser: true }), alertError: null });
+    } catch (err) {
+      settings = await saveSettings({ alertError: `Couldn't create the coverage watch item: ${String(err.message ?? err).slice(0, 200)}` });
+    }
+  }
   await recompute();
   return settings;
 }
@@ -516,16 +531,27 @@ export async function postCoverageAlerts() {
   const { dataset } = await loadDataset(settings);
   // Compare with what the last alert run saw, not the latest snapshot: page loads and issue
   // events also take snapshots, and a drop they record first must still be alerted.
+  // The first run only records a baseline. The baseline moves on only after a successful post,
+  // so a failed post is retried the next night instead of being lost.
   const current = toSnapshot(computeCoverage(dataset));
   const baseline = settings.alertBaseline?.mode === settings.mode ? settings.alertBaseline.snapshot : null;
-  await saveSettings({ alertBaseline: { mode: settings.mode, snapshot: current } });
   const lines = alertLines(diffSnapshots(baseline, current), dataset.services);
-  if (!lines.length) return { posted: false };
-  let key = settings.watchIssueKey;
-  if (!key || !(await addComment(key, lines))) {
-    key = await createWatchIssue(settings.projectKey);
-    await saveSettings({ watchIssueKey: key });
-    await addComment(key, lines);
+  const advance = (extra = {}) => saveSettings({ alertBaseline: { mode: settings.mode, snapshot: current }, alertError: null, ...extra });
+  if (!lines.length) {
+    await advance();
+    return { posted: false };
   }
-  return { posted: true, issueKey: key, lines };
+  try {
+    let key = settings.watchIssueKey;
+    if (!key || !(await addComment(key, lines))) {
+      key = await createWatchIssue(settings.projectKey);
+      await addComment(key, lines);
+    }
+    await advance({ watchIssueKey: key });
+    return { posted: true, issueKey: key, lines };
+  } catch (err) {
+    const message = `Last night's alert couldn't be posted: ${String(err.message ?? err).slice(0, 200)}`;
+    await saveSettings({ alertError: message });
+    return { posted: false, error: message };
+  }
 }

@@ -162,7 +162,7 @@ export async function createAction(payload) {
     return `The plan has changed since draft ${expectCode} (someone's work or a work item moved), so I created nothing. Draft it again to see the new plan (code ${res.code}).`;
   }
   const { created, failed } = res;
-  const lines = created.map((c) => `${c.issueKey}: ${c.summary}`);
+  const lines = created.map((c) => `${c.issueKey}: ${c.summary}${c.dropped?.length ? ` (created without ${c.dropped.join(' or ')}: Jira refused it)` : ''}`);
   const head = created.length ? `Created ${created.length} work ${created.length === 1 ? 'item' : 'items'} in ${space}:` : `I could not create the work items in ${space}.`;
   const errors = failed.length ? [`${failed.length} failed: ${failed[0].error}`] : [];
   return [head, ...lines, ...errors].join('\n');
@@ -171,7 +171,9 @@ export async function createAction(payload) {
 export function describeReviewers(dataset, serviceQuery, { now, away } = {}) {
   const svc = findService(dataset, serviceQuery);
   if (!svc) return `I could not find a service called "${serviceQuery}". Services I know: ${dataset.services.map((s) => s.name).join(', ')}.`;
-  const awayPeople = away ? findPeople(dataset, away).people ?? [] : [];
+  const awayFound = away ? findPeople(dataset, away) : { people: [] };
+  if (awayFound.missing) return `I could not find "${awayFound.missing}" in this data. Check the name of who is away and ask again.`;
+  const awayPeople = awayFound.people ?? [];
   const r = suggestReviewers(dataset, svc.id, { now, exclude: awayPeople.map((p) => p.id) });
   const n = r.available;
   const awayText = awayPeople.length

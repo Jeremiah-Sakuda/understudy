@@ -55,14 +55,20 @@ export async function createHandoverIssue({ projectKey, summary, lines, labels, 
     body: JSON.stringify({ fields }),
   });
   let body;
+  const dropped = [];
   try {
     body = await ok(res, 'Create work item');
   } catch (err) {
-    // Fictional or unassignable people, or a space without a due date field: retry with the
-    // essentials rather than fail the plan.
-    if (!assigneeAccountId && !dueDate) throw err;
-    delete fields.assignee;
-    delete fields.duedate;
+    // Only when Jira rejects the assignee or due date (an unassignable person, a space without
+    // a due date field): retry without those fields and say so. Any other error fails the item.
+    const text = String(err.message ?? '');
+    const fieldError = /\(400\)/.test(text) && /assignee|duedate/i.test(text);
+    if (!fieldError || (!assigneeAccountId && !dueDate)) throw err;
+    if (fields.assignee && /assignee/i.test(text)) dropped.push('assignee');
+    if (fields.duedate && /duedate/i.test(text)) dropped.push('due date');
+    if (!dropped.length) throw err;
+    if (dropped.includes('assignee')) delete fields.assignee;
+    if (dropped.includes('due date')) delete fields.duedate;
     const retry = await api.asUser().requestJira(route`/rest/api/3/issue`, {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
@@ -80,7 +86,7 @@ export async function createHandoverIssue({ projectKey, summary, lines, labels, 
     })
     .catch(() => null);
   if (!marked?.ok) console.warn(`Could not mark ${body.key} as a handover item; its Understudy panel will not show.`);
-  return { id: String(body.id), key: body.key };
+  return { id: String(body.id), key: body.key, dropped };
 }
 
 /**
@@ -137,10 +143,10 @@ export async function lookupUsers(accountIds) {
 const adf = (lines) => ({ type: 'doc', version: 1, content: lines.map(paragraph) });
 
 /** As the app (nightly, no user): the one "coverage watch" work item that collects alerts. */
-export async function createWatchIssue(projectKey) {
-  const type = await issueTypeFor(projectKey, { asApp: true }).catch(() => null);
+export async function createWatchIssue(projectKey, { asUser = false } = {}) {
+  const type = await issueTypeFor(projectKey, { asApp: !asUser }).catch(() => null);
   const create = async (typeId) =>
-    api.asApp().requestJira(route`/rest/api/3/issue`, {
+    (asUser ? api.asUser() : api.asApp()).requestJira(route`/rest/api/3/issue`, {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
       body: JSON.stringify({

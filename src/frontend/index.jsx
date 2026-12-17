@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ForgeReconciler, {
   Box,
   Button,
@@ -479,6 +479,7 @@ function HandoverPlan({ overview, personId: absentId, personName, absence, proje
   useEffect(() => setShowCurrent(false), [absentId]);
   const personId = showCurrent ? null : absentId;
   const [plan, setPlan] = useState(null);
+  const [code, setCode] = useState(null);
   const [checked, setChecked] = useState({});
   const [projectKey, setProjectKey] = useState(overview.projectKey);
   const [busy, setBusy] = useState(false);
@@ -492,6 +493,7 @@ function HandoverPlan({ overview, personId: absentId, personName, absence, proje
       call('getPlan', personId ? { personId } : {})
       .then((res) => {
         setPlan(res.plan);
+        setCode(res.code ?? null);
         setChecked(Object.fromEntries(res.plan.filter((p) => !p.pendingIssueKey && p.candidate).map((p) => [p.id, true])));
       })
         .catch((err) => setError(err.message));
@@ -505,7 +507,13 @@ function HandoverPlan({ overview, personId: absentId, personName, absence, proje
     setBusy(true);
     setError(null);
     try {
-      const res = await call('createHandovers', { proposalIds: chosen, personId, projectKey, absence: personId ? absence : null });
+      // The code of the plan on screen: if it changed since (someone's work or an item moved), nothing is created.
+      const res = await call('createHandovers', { proposalIds: chosen, personId, projectKey, absence: personId ? absence : null, expectCode: code });
+      if (res.stale) {
+        setError('The plan changed since you opened it, so nothing was created. Check the updated plan and create again.');
+        load(true);
+        return;
+      }
       setResult(res);
       onCreated();
       load(true);
@@ -675,6 +683,13 @@ function HandoverPlan({ overview, personId: absentId, personName, absence, proje
                 {result.created.map((c) => issueLink(c.issueKey))}
               </Inline>
             )}
+            {result.created
+              .filter((c) => c.dropped?.length)
+              .map((c) => (
+                <Text key={`d-${c.issueKey}`}>
+                  {c.issueKey} was created without its {c.dropped.join(' or ')}, because Jira refused it. Set it on the work item.
+                </Text>
+              ))}
             {result.failed.map((f) => (
               <Text key={f.proposalId}>
                 {f.proposalId}: {f.error}
@@ -908,6 +923,13 @@ function Settings({ onChanged }) {
         </Text>
         {settings.watchIssueKey && <Inline>{issueLink(settings.watchIssueKey)}</Inline>}
         {!settings.projectKey && <Text size="small">Choose a default Jira space above to turn alerts on.</Text>}
+        {settings.alertError && (
+          <SectionMessage appearance="warning" title="Alerts need attention">
+            <Text>
+              {settings.alertError} Check that Understudy can create work items and add comments in the default space.
+            </Text>
+          </SectionMessage>
+        )}
       </Stack>
 
       <Stack space="space.100">
@@ -1028,16 +1050,20 @@ function App() {
     }
   }, []);
 
+  // Only the newest request may set the result: changing people or dates quickly can't show an older answer.
+  const whatIfSeq = useRef(0);
   const runWhatIf = async (ids, abs = absence) => {
     const personId = [].concat(ids ?? []).filter(Boolean);
+    const seq = ++whatIfSeq.current;
     setPerson(personId.length ? personId : null);
     if (!personId.length) return setWhatIf({ result: null, loading: false, error: null });
-    setWhatIf({ result: null, loading: true, error: null });
+    setWhatIf((w) => ({ result: w.result, loading: true, error: null }));
     try {
       const payload = { personId, reason: abs.reason ?? undefined, from: abs.from ?? undefined, to: abs.to ?? undefined };
-      setWhatIf({ result: await call('whatIf', payload), loading: false, error: null });
+      const result = await call('whatIf', payload);
+      if (seq === whatIfSeq.current) setWhatIf({ result, loading: false, error: null });
     } catch (err) {
-      setWhatIf({ result: null, loading: false, error: err.message });
+      if (seq === whatIfSeq.current) setWhatIf({ result: null, loading: false, error: err.message });
     }
   };
 
