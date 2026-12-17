@@ -38,7 +38,7 @@ Items marked **verify** are things I couldn't confirm from the docs. Check them 
 Things that could slow review (**verify**):
 
 - Understudy uses features that are still in Preview: the Teamwork Graph API and connector, and `rovo:mcp`. If Marketplace won't approve apps that use Preview features, the review may stall. The bonus still counts a submission, and the review ticket is the evidence.
-- Understudy stores Atlassian account IDs and display names (see below). Marketplace has rules for apps that store personal data, including reporting it through Atlassian's personal data reporting API so closed accounts can be erased. Understudy doesn't call that API yet. If the review asks for it, that's a code change; tell me.
+- Understudy stores Atlassian account IDs and display names (see below). Marketplace has rules for apps that store personal data, including reporting it through Atlassian's personal data reporting API so closed accounts can be erased. Understudy does this weekly (`personal-data-report` scheduled trigger, `privacy.reportPersonalData`). A closed account is removed from the audit log, anonymized as "Former user" on handover records, and dropped from the cached live read. An updated account's cached names are re-read.
 
 ## Listing copy
 
@@ -122,7 +122,7 @@ Understudy stores all data in Atlassian's Forge platform (Forge SQL and Forge KV
 | Does the app use AI? | The app itself calls no model. It provides actions to Atlassian Rovo and the Atlassian MCP server. |
 | Data retention | Settings and handover records until uninstall. Snapshots are pruned to the most recent ones per mode. The absence-plan log keeps the latest 500 entries. Cached reads are replaced on each read. |
 | Deletion on uninstall | By the Forge platform (**verify** the period). |
-| Personal data reporting API | **Not implemented yet (verify whether it's required for this app).** |
+| Personal data reporting API | Implemented: a weekly scheduled trigger reports stored account IDs and erases or refreshes them as Atlassian answers. |
 | Admin controls | A Jira admin can turn absence planning off, and an org or site admin controls whether the MCP tools are exposed. |
 | Authentication | Forge handles it. Graph and Jira reads run as the signed-in user; triggers run as the app. |
 | Logging | Forge platform logs only. The app doesn't log personal data on purpose (**verify** by reading `npx forge logs` once). |

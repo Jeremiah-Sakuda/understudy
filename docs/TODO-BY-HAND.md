@@ -94,7 +94,7 @@ Everything in the repo is built and tested locally (`npm test`, `npm run check`)
 
 Found while writing the docs. None blocks the demo, but each is worth a fix if there's time.
 
-- **Deleted handover items stay "in progress".** When a handover work item is deleted in Jira, Understudy's record of it stays open (the delete event finds no issue and leaves the record as it was). The plan then shows that gap as "In progress" with the deleted key, and neither the page nor the agent creates a new item for it. Until this is fixed, don't reset the demo by deleting items; check the Handover plan instead, and ask me for a fix or use a fresh install.
+- **Deleted handover items** are now dropped: the delete event removes Understudy's record, and the page also drops items Jira reports as gone, so the gap can be planned again. Deleting items is a fine way to reset the demo.
 - **Rebasing can make old sample work count as "real work after" a handover.** The sample slides forward to today on every read, so sample work that was 35 days old when an item was created looks newer than the item 35 days later. For example, a ledger code item for Diego created on Dec 18 would flip to "Counts in full" around Jan 22, during judging, with no real work behind it. It only affects sample mode.
 
 ## Built on documented but untested assumptions

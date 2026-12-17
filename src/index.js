@@ -1,4 +1,5 @@
 import Resolver from '@forge/resolver';
+import { privacy } from '@forge/api';
 import { ensureSchema } from './backend/db.js';
 import {
   createHandovers,
@@ -11,6 +12,7 @@ import {
   getGadget,
   getIssueHandover,
   refresh,
+  reportPersonalData,
   suggestServiceMap,
   updateSettings,
   whatIf,
@@ -65,6 +67,12 @@ export async function nightly() {
 export async function onIssueEvent(event) {
   const result = await handleIssueEvent(event);
   if (result.handled) console.log('Handover item event', event?.issue?.key, JSON.stringify(result));
+}
+
+/** scheduledTrigger, weekly: personal data reporting for stored Atlassian accounts. */
+export async function privacyReport() {
+  const result = await reportPersonalData((accounts) => privacy.reportPersonalData(accounts));
+  console.log('Personal data report', JSON.stringify(result));
 }
 
 /** avi:forge:installed:app and avi:forge:upgraded:app: create tables up front. */

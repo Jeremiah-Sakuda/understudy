@@ -50,6 +50,9 @@ modules:
     - key: nightly-recompute
       function: nightly
       interval: day
+    - key: personal-data-report
+      function: privacy-report
+      interval: week
 
   trigger:
     - key: handover-item-changed
@@ -182,6 +185,8 @@ modules:
       handler: index.onIssueEvent
     - key: lifecycle
       handler: index.onLifecycle
+    - key: privacy-report
+      handler: index.privacyReport
     - key: connector-change
       handler: index.connectorChange
     - key: agent-coverage

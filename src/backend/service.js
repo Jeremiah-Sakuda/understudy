@@ -13,7 +13,11 @@ import { getIngestStatus } from './connector.js';
 import { loadDataset, syncAsUser } from './data.js';
 import {
   addAudit,
+  deleteHandover,
   findHandoverByIssue,
+  forgetAccount,
+  listStoredAccounts,
+  refreshAccount,
   getSettings,
   insertHandover,
   latestSnapshots,
@@ -85,6 +89,9 @@ async function reconcileHandovers(dataset) {
     if (res?.exists && res.done) {
       await setHandoverClosed(h.id, res.resolvedAt);
       changed++;
+    } else if (res?.missing) {
+      await deleteHandover(h.id); // deleted in Jira: free the gap for a new item
+      changed++;
     }
   }
   return changed;
@@ -145,6 +152,7 @@ export async function getOverview({ accountId, refresh = false } = {}) {
 
 /** True when the handover's person has real (non-handover) work in that lane since the item was created. */
 function hasRealWorkSince(dataset, h) {
+  if (dataset.synthetic) return false; // sample history is re-dated to now; it is never new work
   const since = Date.parse(h.createdAt ?? h.closedAt ?? 0);
   const items = evidenceFor(dataset, h.serviceId, h.lane, { limit: 500 });
   return items.some((i) => i.type !== 'handover' && i.people.some((p) => p.personId === h.personId && Date.parse(p.at) >= since));
@@ -259,6 +267,10 @@ export async function handleIssueEvent(event) {
   const handover = await findHandoverByIssue(issueId);
   if (!handover) return { handled: false };
 
+  if (event?.eventType === 'avi:jira:deleted:issue') {
+    await deleteHandover(handover.id);
+    return { handled: true, changed: true, deleted: true, delta: await recompute() };
+  }
   const res = await getIssueResolution(issueId);
   const closedAt = res.exists && res.done ? res.resolvedAt : null;
   if ((closedAt ?? null) === (handover.closedAt ?? null)) return { handled: true, changed: false };
@@ -393,4 +405,27 @@ export async function getGadget() {
     riskiest,
     week: weekAgo ? { gained: changes.filter((c) => c.to > c.from).length, lost: changes.filter((c) => c.to < c.from).length } : null,
   };
+}
+
+/**
+ * Weekly: report the Atlassian accounts this app stores (Marketplace personal data rules).
+ * Closed accounts are forgotten; updated ones get their cached names re-read.
+ */
+export async function reportPersonalData(report) {
+  const accounts = await listStoredAccounts();
+  let closed = 0;
+  let updated = 0;
+  for (let i = 0; i < accounts.length; i += 90) {
+    const updates = (await report(accounts.slice(i, i + 90))) ?? [];
+    for (const u of updates) {
+      if (u.status === 'closed') {
+        await forgetAccount(u.accountId);
+        closed++;
+      } else if (u.status === 'updated') {
+        await refreshAccount(u.accountId);
+        updated++;
+      }
+    }
+  }
+  return { reported: accounts.length, closed, updated };
 }

@@ -127,6 +127,10 @@ export async function findHandoverByIssue(issueId) {
   return rows.length ? { mode: rows[0].mode, ...toHandover(rows[0]) } : null;
 }
 
+export async function deleteHandover(id) {
+  await query('DELETE FROM handovers WHERE id = ?', id);
+}
+
 export async function setHandoverClosed(id, closedAt) {
   await query('UPDATE handovers SET closed_at = ? WHERE id = ?', closedAt, id);
 }
@@ -179,4 +183,34 @@ export async function addAudit({ accountId, action, subject }) {
 export async function listAudit(limit = 20) {
   const rows = await query('SELECT at, account_id, action, subject FROM audit ORDER BY id DESC LIMIT ?', limit);
   return rows.map((r) => ({ at: r.at, accountId: r.account_id, action: r.action, subject: r.subject }));
+}
+
+// ---------------------------------------------------------------- personal data (Atlassian accounts)
+/** Every Atlassian account id this app stores, with when it last changed. Sample people are not accounts. */
+export async function listStoredAccounts() {
+  const seen = new Map();
+  const note = (id, at) => {
+    if (!id || id.startsWith('fh-')) return;
+    if (!seen.has(id) || seen.get(id) < at) seen.set(id, at);
+  };
+  for (const r of await query('SELECT account_id, MAX(at) AS at FROM audit WHERE account_id IS NOT NULL GROUP BY account_id')) note(r.account_id, r.at);
+  for (const r of await query("SELECT person_id, MAX(created_at) AS at FROM handovers WHERE mode = 'live' GROUP BY person_id")) note(r.person_id, r.at);
+  const live = await getCachedDataset('live');
+  for (const p of live?.dataset?.people ?? []) if (p.accountId) note(p.accountId, live.syncedAt);
+  return [...seen.entries()].map(([accountId, updatedAt]) => ({ accountId, updatedAt: new Date(updatedAt ?? Date.now()).toISOString() }));
+}
+
+/**
+ * A closed account: drop it from the audit log, anonymize its handover records, and drop the
+ * cached live read (it is rebuilt from the source, which no longer has the person).
+ */
+export async function forgetAccount(accountId) {
+  await query('DELETE FROM audit WHERE account_id = ?', accountId);
+  await query("UPDATE handovers SET person_id = 'closed-account', person_name = 'Former user' WHERE person_id = ?", accountId);
+  await query("DELETE FROM datasets WHERE name = 'live'");
+}
+
+/** An updated account (for example a new name): drop the cached live read so names refresh. */
+export async function refreshAccount() {
+  await query("DELETE FROM datasets WHERE name = 'live'");
 }

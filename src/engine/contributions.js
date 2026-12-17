@@ -85,7 +85,8 @@ export function toContributions(dataset) {
     const c = byKey.get(`${h.personId}|${h.lane}|handover|${h.id}`);
     if (!c) continue;
     const since = Date.parse(h.createdAt ?? h.closedAt);
-    c.evidenced = real.some((r) => r.personId === h.personId && r.serviceId === h.serviceId && r.lane === h.lane && r.t >= since);
+    // Synthetic (re-dated sample) history is never new work after a handover.
+    c.evidenced = !dataset.synthetic && real.some((r) => r.personId === h.personId && r.serviceId === h.serviceId && r.lane === h.lane && r.t >= since);
     c.practice = !c.evidenced;
   }
 

@@ -42,7 +42,9 @@ export async function loadDataset(settings, now = Date.now()) {
     const fromGraph = rebaseDataset({ ...cached.dataset, asOf: cached.anchor }, now);
     ({ dataset, provenance } = mergeSampleWithGraph(bundled, fromGraph));
   }
-  return { dataset: { ...dataset, handovers }, provenance, syncedAt: cached?.syncedAt ?? null };
+  // synthetic: the sample's history is re-dated to now on every read, so none of it can count
+  // as work done after a handover item was created (see practice credit).
+  return { dataset: { ...dataset, handovers, synthetic: true }, provenance, syncedAt: cached?.syncedAt ?? null };
 }
 
 /**

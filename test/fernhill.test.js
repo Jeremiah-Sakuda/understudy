@@ -141,3 +141,12 @@ test('a closed handover is practice: it fades within weeks unless real work foll
   assert.equal(lane(evidenced, later).count, 2);
 });
 
+
+test('in sample mode, re-dated sample history never turns practice into full credit', () => {
+  const p = planHandovers(fernhill, { now: NOW, absentPersonId: MAYA }).find((x) => x.id === 'payments-api:incidents');
+  const handover = { id: 'h1', issueKey: 'FERN-1', serviceId: p.serviceId, lane: p.lane, personId: p.candidate.personId, summary: 's', createdAt: new Date(NOW - 90 * DAY).toISOString(), closedAt: new Date(NOW - DAY).toISOString() };
+  const lane = (ds) => computeCoverage(ds, { now: NOW }).services.find((s) => s.id === 'payments-api').lanes.incidents;
+  // Without the flag, Ben's sample incidents (dated after "creation" 90 days ago) would evidence it.
+  assert.equal(lane({ ...fernhill, handovers: [handover] }).practiceCount, 0);
+  assert.equal(lane({ ...fernhill, handovers: [handover], synthetic: true }).practiceCount, 1);
+});
