@@ -27,7 +27,7 @@ Graph reads can only run as a user (Forge can't read the graph as the app). So t
 | `graph:connector` | `fernhill-sample` | Pushes the fictional sample company into Teamwork Graph when an admin connects it: 12 people (`setUsers`), 5 software services, 5 repositories, 320 pull requests with reviewers, 45 incident work items, 30 documents. No outside calls. | FR-6 |
 | `scheduledTrigger` | `nightly-recompute` | Recomputes coverage daily, stores a snapshot when it changed, and posts a coverage alert when a lane dropped to one person or nobody | FR-5 |
 | `scheduledTrigger` | `personal-data-report` | Weekly: reports stored account IDs to Atlassian's personal data reporting API, forgets closed accounts and re-reads updated names | Marketplace |
-| `trigger` | `handover-item-changed` | On `avi:jira:updated:issue` and `avi:jira:deleted:issue`, if the issue is a handover item, records its close (or drops it if deleted, so the gap can be planned again) and recomputes | FR-5 |
+| `trigger` | `handover-item-changed` (filtered to items labelled `understudy`) | On `avi:jira:updated:issue` and `avi:jira:deleted:issue`, if the issue is a handover item, records its close (or drops it if deleted, so the gap can be planned again) and recomputes | FR-5 |
 | `trigger` | `app-lifecycle` | Creates and migrates the SQL tables on install and upgrade | |
 | `sql` | `main` | Settings (including the alert switch and the watch item key), handover items, coverage snapshots (counts only), cached datasets, the absence-plan log | FR-5, FR-7 |
 | `rovo:agent` | `understudy-agent` | Answers coverage questions, plans an absence for one or several people, drafts a handover and creates it after a yes, and suggests pull request reviewers. Five actions and one skill. | FR-10 |
