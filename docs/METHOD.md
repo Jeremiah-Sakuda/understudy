@@ -54,6 +54,25 @@ Before the fixed-bar change above, Maya's story held in only 15 of the 48 settin
 
 What this does and doesn't show: the sample is designed, so this checks that the answers don't hinge on a knife-edge parameter. It does not prove the defaults are right for every team. The test suite also checks margins: on the sample, every understudy clears its bar by at least 20%, and everyone else stays at least 10% below it.
 
+## Backtest on the sample, and what it can't show
+
+`npm run backtest` replays the sample's incidents. For each one, it recomputes coverage from only the work done before the incident opened, skipping each service's first three incidents because there is no history yet. Then it asks who handled the incident.
+
+| Of 30 replayed incidents, the handler was… | |
+|---|---|
+| Someone with earlier incident work on that service | 29 (97%) |
+| Someone a code-only view would list (a code-lane understudy) | 24 (80%) |
+| Someone already past the incidents bar | 8 (27%) |
+
+How to read it:
+
+- **The bar is strict for quiet lanes.** The sample has about eight incidents per service in six months. Mid-history, few people have two recent incidents and a quarter of the leader's, so most incidents went to someone with *some* exposure who hadn't yet cleared the bar. That is what Understudy is meant to flag: a lane where people respond without recent, repeated practice. It also means a quiet, well-run service can read "nobody" in incidents. The fix the app proposes is practice: "shadow the next incident".
+- **It is not evidence of predictive accuracy.** The sample is a demo world built to show a specific end state, not a team's real history. Validating the model needs a real team's history: replaying a past absence and checking that the flagged lanes were the ones that hurt. That is future work. It needs live data the author doesn't have.
+
+## Several people away at once
+
+An absence can name several people (a holiday week, a reorg). The rule is the same as for one person: start from today's understudies at today's bar and remove everyone who is away. A lane is a gap when it falls to one person or nobody. "Pages only they have edited" lists pages whose every editor is away. The handover plan never proposes someone who is away. The mentor for a lane is whoever is leaving and held it, if anyone.
+
 ## Known limits
 
 - **Exposure, not skill.** The model counts recent hands-on work. It doesn't know seniority, availability, time zones, or who else is away at the same time. The handover plan avoids people who already carry many lanes (a load penalty), but the manager makes the final call.
