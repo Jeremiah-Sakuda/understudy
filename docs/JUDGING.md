@@ -94,3 +94,51 @@ The judges confirmed in code that the round-1 fixes were real. What they raised 
 - **Agent and MCP:** `draft-handover` returns a draft code, and `create-handover-items` refuses if the plan changed since. There is a new `suggest-reviewers` tool for coding agents opening a pull request.
 - **Robustness:** re-checks run in parallel. The issue type is looked up once per space. Deleted items are dropped. The dead connector export is gone.
 - **`npm run backtest`:** a replay of the sample's incidents, reported honestly in docs/METHOD.md, including what it can't show.
+
+## Round 3, commit 24972f3
+
+| Judge | Tech | Design | Impact | Innovation | Presentation | Mean |
+|---|---|---|---|---|---|---|
+| 1 | 8.3 | 7.5 | 7.4 | 7.4 | 7.7 | 7.7 |
+| 2 | 8.1 | 7.6 | 7.7 | 7.4 | 8.0 | 7.8 |
+| 3 | 7.6 | 7.7 | 7.6 | 7.3 | 7.7 | 7.6 |
+| **Panel** | **8.00** | **7.60** | **7.57** | **7.37** | **7.80** | **7.67** (+0.27) |
+
+Bonus competitiveness (panel average): Teamwork Graph 8.1, Agents 7.9, MCP 6.8, Marketplace 5.8.
+
+The judges verified the round-2 fixes in code. What they raised next:
+
+- **Judge 1:**
+  - The alert baseline moved before posting, so a failed post lost the alert.
+  - The nightly job created the watch item as the app, with no fallback.
+  - The page's create had no staleness check.
+  - A create retried without assignee and due date after any error.
+  - What-if responses could arrive out of order, and each run spammed the audit log.
+  - The issue trigger fired on every issue update on the site.
+- **Judge 2:**
+  - Ten closed handover items could farm coverage.
+  - Reviewer suggestions loaded the expert the service already depends on.
+  - The backtest needed a naive baseline and its "one person" result.
+  - The soft ranking in suggestions wasn't disclosed.
+  - The README test count was stale.
+- **Judge 3:**
+  - The docs promised an "Evidence" link the UI doesn't have.
+  - "What-if" jargon was left in the copy.
+  - The absence tab was blank until someone was picked.
+  - The payoff wording was cryptic.
+  - Saves gave no feedback.
+  - The video's "9 of 11" relied on counting by eye.
+
+### Changes after round 3
+
+- **Alerts:** the baseline moves only after a successful post. Failures show in Settings and retry the next night. The watch item is created as the admin who turns alerts on.
+- **Create:**
+  - The page sends the plan code, and a stale plan creates nothing.
+  - A create retries without assignee or due date only when Jira rejects those fields, and says so.
+- **Absence planning:** only the newest result shows. Adjusting the dates updates one audit entry.
+- **Trigger:** the issue trigger is filtered to work items labelled `understudy`, with `ignoreSelf`.
+- **Practice is capped** at 1 per person and lane. A test shows ten closed tickets don't make an understudy.
+- **Reviewer suggestions** pick the qualified person with the least work across the service. For payments-api that's Aiko, not Maya.
+- **Backtest:** reports the naive "top handler so far" baseline, which beats Understudy at predicting the next handler (37% against 27%). METHOD.md says plainly that this isn't the question Understudy answers.
+- **Evidence window:** opens with "Most often on it: Maya Lindqvist (10 of 14)". The video now quotes that line.
+- **Copy:** "absence planning" everywhere, an empty state, "Saved." feedback, plainer payoff text, named table headers, and Close no longer primary.
