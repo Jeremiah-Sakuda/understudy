@@ -111,5 +111,7 @@ test('reviewers leave out people who are away', async () => {
   const { describeReviewers } = await import('../src/backend/agent.js');
   const now = Date.parse(fernhill.asOf);
   const r = describeReviewers(fernhill, 'ledger', { now, away: 'Maya' });
-  assert.doesNotMatch(r, /Maya/);
+  assert.match(r, /^ledger code: nobody could step in while Maya Lindqvist is away\./);
+  assert.doesNotMatch(r, /Ask Maya/);
+  assert.match(r, /Add Diego Alvarez as a second reviewer/);
 });
