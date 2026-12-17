@@ -1,0 +1,79 @@
+import { DAY_MS, DEFAULT_SCORING, LANES } from './constants.js';
+import { toContributions } from './contributions.js';
+
+/**
+ * w(p,s,L) = sum over p's contributions c in lane L of service s of exp(-age_c / tau)
+ * u(s,L)   = |{ p : w(p,s,L) >= max(floor, relativeShare * max_q w(q,s,L)) }|
+ * coverage(s) = min over lanes of u(s,L)
+ */
+export function decayWeight(ageDays, tauDays = DEFAULT_SCORING.tauDays) {
+  return Math.exp(-Math.max(0, ageDays) / tauDays);
+}
+
+/**
+ * @param {object[]} contributions from toContributions
+ * @param {object[]} services dataset.services
+ * @param {{ now?: number, exclude?: string[], scoring?: object }} opts
+ */
+export function coverageFromContributions(contributions, services, opts = {}) {
+  const now = opts.now ?? Date.now();
+  const scoring = { ...DEFAULT_SCORING, ...(opts.scoring ?? {}) };
+  const exclude = new Set(opts.exclude ?? []);
+
+  // service -> lane -> person -> weight
+  const weights = new Map();
+  for (const s of services) {
+    weights.set(s.id, Object.fromEntries(LANES.map((l) => [l, new Map()])));
+  }
+
+  for (const c of contributions) {
+    if (exclude.has(c.personId)) continue;
+    if (c.t > now) continue; // future-dated rows never count
+    const lanes = weights.get(c.serviceId);
+    if (!lanes) continue; // unmapped service
+    const byPerson = lanes[c.lane];
+    if (!byPerson) continue;
+    const w = decayWeight((now - c.t) / DAY_MS, scoring.tauDays);
+    byPerson.set(c.personId, (byPerson.get(c.personId) ?? 0) + w);
+  }
+
+  const result = services.map((s) => {
+    const lanes = {};
+    for (const lane of LANES) {
+      const byPerson = weights.get(s.id)[lane];
+      const contributors = [...byPerson.entries()]
+        .map(([personId, weight]) => ({ personId, weight }))
+        .sort((a, b) => b.weight - a.weight || a.personId.localeCompare(b.personId));
+      const leaderWeight = contributors[0]?.weight ?? 0;
+      const threshold = Math.max(scoring.floor, scoring.relativeShare * leaderWeight);
+      const understudies = contributors.filter((c) => c.weight >= threshold);
+      lanes[lane] = {
+        count: understudies.length,
+        threshold,
+        leaderWeight,
+        understudies,
+        contributors,
+      };
+    }
+    const coverage = Math.min(...LANES.map((l) => lanes[l].count));
+    const weakestLanes = LANES.filter((l) => lanes[l].count === coverage);
+    return { id: s.id, name: s.name, coverage, weakestLanes, lanes };
+  });
+
+  return { computedAt: new Date(now).toISOString(), scoring, excluded: [...exclude], services: result };
+}
+
+export function computeCoverage(dataset, opts = {}) {
+  return coverageFromContributions(toContributions(dataset), dataset.services, opts);
+}
+
+/** 'none' at zero understudies, 'single' at one, 'held' at two or more. */
+export function coverageState(count) {
+  if (count <= 0) return 'none';
+  if (count === 1) return 'single';
+  return 'held';
+}
+
+export function laneOf(coverage, serviceId, lane) {
+  return coverage.services.find((s) => s.id === serviceId)?.lanes[lane];
+}

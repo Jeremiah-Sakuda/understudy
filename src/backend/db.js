@@ -1,0 +1,153 @@
+import { sql, migrationRunner } from '@forge/sql';
+
+/**
+ * Forge SQL: settings, handover items, coverage snapshots and cached datasets.
+ * Snapshots hold counts only. Datasets hold normalized source data so scheduled and
+ * event triggers (which have no user and so cannot read Teamwork Graph) can recompute.
+ */
+const MIGRATIONS = [
+  ['v001_settings', 'CREATE TABLE IF NOT EXISTS settings (k VARCHAR(64) PRIMARY KEY, v TEXT NOT NULL)'],
+  [
+    'v002_handovers',
+    `CREATE TABLE IF NOT EXISTS handovers (
+      id VARCHAR(64) PRIMARY KEY,
+      mode VARCHAR(16) NOT NULL,
+      issue_id VARCHAR(32) NOT NULL,
+      issue_key VARCHAR(32) NOT NULL,
+      service_id VARCHAR(128) NOT NULL,
+      lane VARCHAR(16) NOT NULL,
+      person_id VARCHAR(128) NOT NULL,
+      person_name VARCHAR(255),
+      summary VARCHAR(512),
+      created_at VARCHAR(32) NOT NULL,
+      closed_at VARCHAR(32) NULL,
+      INDEX idx_handovers_issue (issue_id)
+    )`,
+  ],
+  [
+    'v003_snapshots',
+    `CREATE TABLE IF NOT EXISTS snapshots (
+      id BIGINT AUTO_INCREMENT PRIMARY KEY,
+      mode VARCHAR(16) NOT NULL,
+      computed_at VARCHAR(32) NOT NULL,
+      body MEDIUMTEXT NOT NULL,
+      INDEX idx_snapshots_mode (mode, id)
+    )`,
+  ],
+  [
+    'v004_datasets',
+    `CREATE TABLE IF NOT EXISTS datasets (
+      name VARCHAR(32) PRIMARY KEY,
+      synced_at VARCHAR(32) NOT NULL,
+      body LONGTEXT NOT NULL
+    )`,
+  ],
+];
+
+let migrated = null;
+export function ensureSchema() {
+  if (!migrated) {
+    let runner = migrationRunner;
+    for (const [name, statement] of MIGRATIONS) runner = runner.enqueue(name, statement);
+    migrated = runner.run().catch((err) => {
+      migrated = null;
+      throw err;
+    });
+  }
+  return migrated;
+}
+
+async function query(text, ...params) {
+  await ensureSchema();
+  const result = await sql.prepare(text).bindParams(...params).execute();
+  return result.rows;
+}
+
+// ---------------------------------------------------------------- settings
+export const DEFAULT_SETTINGS = Object.freeze({
+  mode: 'sample', // 'sample' | 'live'
+  whatIfEnabled: true,
+  projectKey: null,
+  serviceMap: null, // live mode: [{ id, name, repos[], incidentJql, confluenceSpaces[] }]
+});
+
+export async function getSettings() {
+  const rows = await query('SELECT k, v FROM settings');
+  const stored = Object.fromEntries(rows.map((r) => [r.k, JSON.parse(r.v)]));
+  return { ...DEFAULT_SETTINGS, ...stored };
+}
+
+export async function saveSettings(patch) {
+  for (const [k, v] of Object.entries(patch)) {
+    if (!(k in DEFAULT_SETTINGS)) continue;
+    await query('INSERT INTO settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', k, JSON.stringify(v));
+  }
+  return getSettings();
+}
+
+// ---------------------------------------------------------------- handovers
+const toHandover = (r) => ({
+  id: r.id,
+  issueId: r.issue_id,
+  issueKey: r.issue_key,
+  serviceId: r.service_id,
+  lane: r.lane,
+  personId: r.person_id,
+  personName: r.person_name,
+  summary: r.summary,
+  createdAt: r.created_at,
+  closedAt: r.closed_at ?? null,
+});
+
+export async function listHandovers(mode) {
+  return (await query('SELECT * FROM handovers WHERE mode = ? ORDER BY created_at DESC', mode)).map(toHandover);
+}
+
+export async function insertHandover(mode, h) {
+  await query(
+    `INSERT INTO handovers (id, mode, issue_id, issue_key, service_id, lane, person_id, person_name, summary, created_at, closed_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+    h.id, mode, h.issueId, h.issueKey, h.serviceId, h.lane, h.personId, h.personName, h.summary.slice(0, 512), h.createdAt,
+  );
+}
+
+export async function findHandoverByIssue(issueId) {
+  const rows = await query('SELECT * FROM handovers WHERE issue_id = ?', String(issueId));
+  return rows.length ? { mode: rows[0].mode, ...toHandover(rows[0]) } : null;
+}
+
+export async function setHandoverClosed(id, closedAt) {
+  await query('UPDATE handovers SET closed_at = ? WHERE id = ?', closedAt, id);
+}
+
+// ---------------------------------------------------------------- snapshots
+export async function latestSnapshots(mode, limit = 2) {
+  const rows = await query('SELECT body FROM snapshots WHERE mode = ? ORDER BY id DESC LIMIT ?', mode, limit);
+  return rows.map((r) => JSON.parse(r.body));
+}
+
+export async function saveSnapshot(mode, snapshot) {
+  await query('INSERT INTO snapshots (mode, computed_at, body) VALUES (?, ?, ?)', mode, snapshot.computedAt, JSON.stringify(snapshot));
+  // Keep about two months of nightly snapshots plus event-driven ones.
+  await query(
+    `DELETE FROM snapshots WHERE mode = ? AND id < (
+       SELECT min_id FROM (SELECT id AS min_id FROM snapshots WHERE mode = ? ORDER BY id DESC LIMIT 1 OFFSET 199) t
+     )`,
+    mode, mode,
+  );
+}
+
+// ---------------------------------------------------------------- cached datasets
+export async function getCachedDataset(name) {
+  const rows = await query('SELECT synced_at, body FROM datasets WHERE name = ?', name);
+  return rows.length ? { syncedAt: rows[0].synced_at, ...JSON.parse(rows[0].body) } : null;
+}
+
+export async function saveCachedDataset(name, body) {
+  const syncedAt = new Date().toISOString();
+  await query(
+    'INSERT INTO datasets (name, synced_at, body) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE synced_at = VALUES(synced_at), body = VALUES(body)',
+    name, syncedAt, JSON.stringify(body),
+  );
+  return syncedAt;
+}

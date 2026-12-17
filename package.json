@@ -1,0 +1,22 @@
+{
+  "name": "understudy",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Forge app for Jira: counts who could step in for every service, across code, incidents and docs.",
+  "license": "UNLICENSED",
+  "scripts": {
+    "test": "node --test --no-warnings",
+    "sample": "node --no-warnings scripts/generate-sample.js",
+    "report": "node --no-warnings scripts/report.js"
+  },
+  "dependencies": {
+    "@forge/api": "^8.6.1",
+    "@forge/bridge": "^7.5.1",
+    "@forge/kvs": "^2.1.5",
+    "@forge/react": "^12.6.2",
+    "@forge/resolver": "^2.0.2",
+    "@forge/sql": "^4.0.13",
+    "@forge/teamwork-graph": "^5.5.0",
+    "react": "^18.3.1"
+  }
+}
