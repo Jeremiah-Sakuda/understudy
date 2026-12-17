@@ -91,8 +91,8 @@ A closed handover item adds one contribution in its lane, but as **practice**: i
 
 ## Rovo agent, skill and MCP
 
-- **Five actions.** `get-service-coverage` (service), `simulate-absence` (person), `draft-handover` (person, optional), `create-handover-items` (person, Jira space key and draft code, all optional) and `suggest-reviewers` (service). They return plain sentences the agent can quote, and resolve loose input such as "maya" or "Payments API". A `person` can name several people, such as "Maya and Ben" or "Maya, Ben, Diego".
-- **The CREATE action is bound to its draft.** `draft-handover` ends with a six-character draft code: an FNV-1a hash of the sorted `gap=candidate` pairs it would create (`planCode` in `src/backend/service.js`). `create-handover-items` recomputes the plan, and if a `draft` code is passed and no longer matches (someone's work or a work item moved), it creates nothing and returns the new code. So "create exactly what the user said yes to" is enforced in code, not only in the prompt. It skips gaps already in progress and runs as the user, so Jira's own permissions apply. The agent prompt and the skill both require a draft, the space and an explicit yes before it's called.
+- **Five actions.** `get-service-coverage` (service), `simulate-absence` (person), `draft-handover` (person, optional), `create-handover-items` (draft code, required; person, Jira space key, reason, from and to dates, optional) and `suggest-reviewers` (service; optionally people who are away). They return plain sentences the agent can quote, and resolve loose input such as "maya" or "Payments API". A `person` can name several people, such as "Maya and Ben" or "Maya, Ben, Diego".
+- **The CREATE action is bound to its draft.** `draft-handover` ends with a six-character draft code: an FNV-1a hash of the sorted `gap=candidate` pairs it would create (`planCode` in `src/backend/service.js`). `create-handover-items` requires the code: without one it creates nothing and says to draft first. It recomputes the plan, and if the code no longer matches (someone's work or a work item moved), it creates nothing and returns the new code. So "create exactly what the user said yes to" is enforced in code, not only in the prompt. It skips gaps already in progress and runs as the user, so Jira's own permissions apply. The agent prompt and the skill both require a draft, the space and an explicit yes before it's called.
 - **The skill.** `rovo:skill` `service-coverage` loads `skills/service-coverage/SKILL.md`, written in the Agent Skills format (frontmatter `name`, `description`, `compatibility`, `allowed-tools`, `metadata`). It maps questions to tools and sets five rules. The agent lists it under `skills`, and the same file works with outside agents.
 - **MCP.** `rovo:mcp` `understudy-mcp` exposes the same five actions on the Atlassian MCP server at `https://mcp.atlassian.com/forge/<appId>`, with OAuth 2.1. An org or site admin turns the tools on per site. `rovo:mcp` is a Forge Preview feature and needs Rovo on the site. See docs/BONUS-MCP.md.
 
@@ -106,7 +106,7 @@ A closed handover item adds one contribution in its lane, but as **practice**: i
 
 ## Nightly alerts
 
-The `nightly-recompute` trigger recomputes coverage and diffs it against the last snapshot. `alertLines` keeps only drops that end at one person or nobody, which includes practice credit fading, and words them, for example:
+The `nightly-recompute` trigger recomputes coverage and diffs it against what the previous alert run saw (its own baseline, kept in settings), not the latest snapshot. Page loads and issue events also take snapshots, so a drop one of them records first is still alerted that night. The first run only sets the baseline. `alertLines` keeps only drops that end at one person or nobody, which includes practice credit fading, and words them, for example:
 
 ```
 Coverage dropped on 2 lanes:
@@ -114,7 +114,7 @@ ledger: only one person now knows the code (was 2 people).
 payments-api: nobody left who could take an incident (was one person).
 ```
 
-`postCoverageAlerts` posts these lines as a comment, as the app, on one "Understudy coverage watch" work item in the default Jira space. It creates that item on first use and stores its key; if the item is deleted, it creates a new one. Managers watch the item, and Jira's own notifications deliver the alert by email, so the app sends no mail and needs no external host. Alerts are on by default; a Jira admin can turn them off in Settings, **Alerts**. They need a default space, set in Settings.
+`postCoverageAlerts` posts these lines as a comment, as the app, on one "Understudy coverage watch" work item in the default Jira space. It creates that item on first use, looking up the space's work types as the app (the nightly job has no user), and stores its key; if the item is deleted, it creates a new one. Managers watch the item, and Jira's own notifications deliver the alert by email, so the app sends no mail and needs no external host. Alerts are on by default; a Jira admin can turn them off in Settings, **Alerts**. They need a default space, set in Settings.
 
 ## Privacy and audit
 
