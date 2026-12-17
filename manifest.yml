@@ -7,6 +7,16 @@ modules:
       render: native
       title: Understudy
 
+  jira:dashboardGadget:
+    - key: understudy-gadget
+      title: Understudy coverage
+      description: The services that rest on one person or nobody, and what changed this week.
+      thumbnail: resource:icons;gadget.svg
+      resource: gadget
+      resolver:
+        function: gadget-resolver
+      render: native
+
   jira:issuePanel:
     - key: understudy-handover-panel
       resource: panel
@@ -184,12 +194,16 @@ modules:
       handler: index.agentCreate
     - key: panel-resolver
       handler: index.panelHandler
+    - key: gadget-resolver
+      handler: index.gadgetHandler
 
 resources:
   - key: main
     path: src/frontend/index.jsx
   - key: panel
     path: src/frontend/panel.jsx
+  - key: gadget
+    path: src/frontend/gadget.jsx
   - key: icons
     path: static/icons
 

@@ -8,6 +8,7 @@ import {
   getSettingsView,
   handleIssueEvent,
   recompute,
+  getGadget,
   getIssueHandover,
   refresh,
   suggestServiceMap,
@@ -46,6 +47,11 @@ export const handler = resolver.getDefinitions();
 const panelResolver = new Resolver();
 panelResolver.define('getIssueHandover', safe((p, ctx) => getIssueHandover({ issueId: ctx.extension?.issue?.id ?? p.issueId })));
 export const panelHandler = panelResolver.getDefinitions();
+
+// ---------------------------------------------------------------- dashboard gadget resolver
+const gadgetResolver = new Resolver();
+gadgetResolver.define('getGadget', safe(() => getGadget()));
+export const gadgetHandler = gadgetResolver.getDefinitions();
 
 // ---------------------------------------------------------------- triggers
 

@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const UI_ENTRIES = ['src/frontend/index.jsx', 'src/frontend/panel.jsx'];
+const UI_ENTRIES = ['src/frontend/index.jsx', 'src/frontend/panel.jsx', 'src/frontend/gadget.jsx'];
 const out = mkdtempSync(join(tmpdir(), 'understudy-check-'));
 const common = { bundle: true, write: true, logLevel: 'warning', metafile: true };
 

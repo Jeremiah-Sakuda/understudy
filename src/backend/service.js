@@ -11,7 +11,18 @@ import {
 } from '../engine/index.js';
 import { getIngestStatus } from './connector.js';
 import { loadDataset, syncAsUser } from './data.js';
-import { addAudit, findHandoverByIssue, getSettings, insertHandover, latestSnapshots, listAudit, saveSettings, saveSnapshot, setHandoverClosed } from './db.js';
+import {
+  addAudit,
+  findHandoverByIssue,
+  getSettings,
+  insertHandover,
+  latestSnapshots,
+  listAudit,
+  saveSettings,
+  saveSnapshot,
+  setHandoverClosed,
+  snapshotAtOrBefore,
+} from './db.js';
 import { configuredQueries, readGraph } from './graph.js';
 import { createHandoverIssue, getIssueResolution, isJiraAdmin, listProjects, lookupUsers } from './jira.js';
 import { suggestServiceMap as draftServiceMap } from './assemble.js';
@@ -353,4 +364,33 @@ export function validateServiceMap(input) {
 export async function refresh() {
   const settings = await getSettings();
   return syncAsUser(settings);
+}
+
+/**
+ * jira:dashboardGadget: the three riskiest services and the change over the last week.
+ * Reads only cached data, so it loads fast on a dashboard and needs no graph call.
+ */
+export async function getGadget() {
+  const settings = await getSettings();
+  const { dataset } = await loadDataset(settings);
+  const coverage = computeCoverage(dataset);
+  const services = publicCoverage(coverage);
+  const cells = services.flatMap((s) => LANES.map((l) => s.lanes[l].count));
+  const weekAgo = await snapshotAtOrBefore(settings.mode, new Date(Date.now() - 7 * 86_400_000).toISOString()).catch(() => null);
+  const changes = diffSnapshots(weekAgo, toSnapshot(coverage));
+  const total = (s) => LANES.reduce((n, l) => n + s.lanes[l].count, 0);
+  const riskiest = [...services]
+    .sort((a, b) => a.coverage - b.coverage || total(a) - total(b) || a.name.localeCompare(b.name))
+    .filter((s) => s.coverage <= 1)
+    .slice(0, 3)
+    .map((s) => ({ id: s.id, name: s.name, coverage: s.coverage, weakestLanes: s.weakestLanes.map((l) => LANE_LABELS[l]) }));
+  return {
+    mode: settings.mode,
+    company: settings.mode === 'sample' ? dataset.company : null,
+    none: cells.filter((n) => n === 0).length,
+    single: cells.filter((n) => n === 1).length,
+    lanes: cells.length,
+    riskiest,
+    week: weekAgo ? { gained: changes.filter((c) => c.to > c.from).length, lost: changes.filter((c) => c.to < c.from).length } : null,
+  };
 }

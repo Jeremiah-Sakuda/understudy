@@ -137,6 +137,12 @@ export async function latestSnapshots(mode, limit = 2) {
   return rows.map((r) => JSON.parse(r.body));
 }
 
+/** The newest snapshot taken at or before an ISO time, for "since last week" on the gadget. */
+export async function snapshotAtOrBefore(mode, iso) {
+  const rows = await query('SELECT body FROM snapshots WHERE mode = ? AND computed_at <= ? ORDER BY id DESC LIMIT 1', mode, iso);
+  return rows.length ? JSON.parse(rows[0].body) : null;
+}
+
 export async function saveSnapshot(mode, snapshot) {
   await query('INSERT INTO snapshots (mode, computed_at, body) VALUES (?, ?, ?)', mode, snapshot.computedAt, JSON.stringify(snapshot));
   // Keep about two months of nightly snapshots plus event-driven ones.
