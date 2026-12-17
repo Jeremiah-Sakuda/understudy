@@ -98,13 +98,25 @@ Ties go to the higher score on the first criterion, then the next, then a judges
 |---|---|
 | Forge app integrating Jira, Teamwork Graph and Rovo | Done |
 | New during the submission period | First commit Dec 17, 2026 |
-| Installs by link and works for judges | Built. The install link, the setup guide run and the timings are on your list. |
+| Installs by link and works for judges | Built. The install link, the setup guide run and the timings are on your list. The page works on bundled sample data straight after install, with no setup. |
 | Category: Apps for Software Teams | Fits "context to ship with confidence". Write the short explanation on the form. |
-| Bonus: Teamwork Graph | Qualifies: the connector pushes data into the graph and the app reads it back |
-| Bonus: Agents | Qualifies: `rovo:agent` plus three `action` modules. The official name is "Best Agents (Rovo/Assignable)". |
-| Bonus: MCP | **Not entered.** The PRD made `rovo:mcp` a stretch goal and cut it first. The three agent actions could also be exposed as MCP tools. |
-| Bonus: Marketplace | Skipped, as the PRD planned: listing conflicts with the shared install link |
-| Video rules | The script keeps to 4:40, no music, fictional names, no outside logos |
-| Technology explanation and bonus write-ups | docs/TECHNOLOGY.md, docs/BONUS-TEAMWORK-GRAPH.md, docs/BONUS-AGENTS.md |
+| Bonus: Teamwork Graph | Qualifies: the connector pushes data into the graph and the app reads it back. docs/BONUS-TEAMWORK-GRAPH.md |
+| Bonus: Agents | Qualifies, and stronger than before: `rovo:agent` with four actions, including a CREATE action that runs only after the user confirms, plus a reusable `rovo:skill` that other agents can use. The official name is "Best Agents (Rovo/Assignable)". docs/BONUS-AGENTS.md |
+| Bonus: MCP | **Now entered.** `rovo:mcp` exposes the four actions as tools on the Atlassian MCP server, and `skills/service-coverage/SKILL.md` is the open skill file. The repo is private and has no license yet, so publishing the skill openly is a by-hand step. docs/BONUS-MCP.md |
+| Bonus: Marketplace | **Now planned** through a listing submission, which the rule accepts ("submitted for listing", with the review ticket link). A manual step: docs/MARKETPLACE.md. Not verified: whether a listed app can still be shared by install link, so test the link after submitting. |
+| One bonus at most | A submission can win at most one bonus prize. Entering four raises the odds of winning one; it can't win more. |
+| Video rules | The script runs 4:15 (hard max 4:40), no music, fictional names, no outside logos |
+| Technology explanation and bonus write-ups | docs/TECHNOLOGY.md, docs/BONUS-TEAMWORK-GRAPH.md, docs/BONUS-AGENTS.md, docs/BONUS-MCP.md, docs/MARKETPLACE.md |
 | App ID, AI tools question, start date, survey | **New to the plan:** on the form, not in the PRD |
 | Participation prize | **At risk:** 11,371 people had registered by Dec 17, and only the first 300 eligible submissions get swag. Submit as soon as the install link works rather than waiting for Dec 21; edits are allowed until the deadline. |
+
+## Platform deadline: `app.rovo` metadata from Jan 5, 2027
+
+From Jan 5, 2027, Atlassian requires `app.rovo` metadata in the manifest of any app that defines `rovo:mcp` or `rovo:skill`, and blocks deploys of apps that don't have it. Understudy defines both. The current `@forge/manifest` schema doesn't include `app.rovo` yet, so:
+
+- update the Forge CLI before the final deploy, and add `app.rovo` if `forge lint` or `forge deploy` asks for it
+- deploy the final production version **before Jan 5, 2027**, which is also the day judging starts
+
+Judging runs from Jan 5 to Feb 3, 2027, so any fix deployed during judging must already include `app.rovo`. That's another reason to freeze production after submitting.
+
+Source: https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-mcp/

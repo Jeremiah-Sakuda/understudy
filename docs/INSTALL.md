@@ -1,6 +1,10 @@
 # Install Understudy
 
-About 5 minutes. You need to be an organization admin on the Jira site, because apps that read Teamwork Graph need an org admin to install them. Whoever created a test site is normally its org admin.
+Two steps to the first result, about two minutes. Everything after step 3 is optional.
+
+Understudy ships with Fernhill Payments, a fictional team of 12 engineers with 5 services and six months of history. A copy is bundled inside the app, so the map and the absence plan work the moment the app is installed, with no setup.
+
+You need to be an admin on the Jira site. Apps that read Teamwork Graph may need an organization admin to install them; whoever created a test site is normally its org admin.
 
 ## 1. Install the app
 
@@ -9,9 +13,48 @@ About 5 minutes. You need to be an organization admin on the Jira site, because 
 
 <!-- screenshot: docs/img/01-install.png -->
 
-## 2. Connect the sample company
+## 2. Open Understudy and plan Maya's leave
 
-Understudy ships with Fernhill Payments, a fictional team of 12 engineers with 5 services and six months of history. It loads into Teamwork Graph through the app's own connector. Nothing is fetched from outside Atlassian.
+1. In Jira, open **Apps** in the top bar, then **Understudy**.
+2. The **Coverage** tab opens with a headline: 3 services are one person or less from trouble. Services are listed riskiest first, each with three lanes: code, incidents and docs. Red means nobody could step in, yellow means one person.
+3. In the **Try it in 30 seconds** box, select **Plan Maya's leave**.
+
+The **Plan an absence** tab opens with Maya Lindqvist and Parental leave filled in. Four lanes fall to one person or nobody: ledger code, ledger docs, payments-api incidents and payments-api docs. Three runbooks have no other editor.
+
+<!-- screenshot: docs/img/03-map.png -->
+
+## 3. Finish the core loop
+
+1. Select **Plan the handover**. Each gap gets a task, a suggested understudy and Maya as mentor.
+2. Choose a Jira space and select **Create 4 work items**. Fernhill's people are fictional, so the items are created unassigned, with the understudy's name in the title. The new keys link to Jira.
+3. Open the **Shadow the next payments-api incident** item. The **Understudy handover** panel says which gap it closes and shows **Open**.
+4. Move the item to Done, then reload it. The panel now shows **Practice**: a closed handover counts right away, but fades within weeks unless the understudy does real work in that lane.
+5. Back in Understudy, on **Coverage**, select **Read latest data**. Payments-api incidents moves from 1 person to 2 people, the cell shows "1 in practice", and the change is listed at the top.
+
+On any count, select **Evidence** to see the pull requests, incidents and pages behind it. To keep an eye on coverage, add the **Understudy coverage** gadget to any Jira dashboard.
+
+## 4. Optional: ask Rovo
+
+On a site with Rovo, open **Rovo Chat**, choose the **Understudy** agent, and try a starter: "Which services are one person away from trouble?" or "Maya is on leave for six weeks. What do we need to hand over?" The agent can also create the handover: it shows a draft, asks which Jira space to use, and creates nothing until you say yes.
+
+## 5. Optional: use the tools from an outside agent (MCP)
+
+Understudy's four tools are also available to MCP clients such as Claude Code, Cursor and VS Code, through the Atlassian MCP server. This needs Rovo on the site.
+
+1. **Turn the tools on (org or site admin).** In admin.atlassian.com, go to **Apps**, **Sites**, pick your site, **Connected apps**, **Understudy**, **Tools**, and turn the tools on. They're off by default.
+2. **Add the server.** The URL is `https://mcp.atlassian.com/forge/<appId>`, where `<appId>` is `<app id from the submission form>`. In Claude Code:
+   ```powershell
+   claude mcp add --transport http understudy https://mcp.atlassian.com/forge/<appId>
+   ```
+3. **Sign in.** In Claude Code, run `/mcp`, choose **understudy**, and sign in with your Atlassian account (OAuth). Tools run with your permissions.
+4. **Optional: add the skill.** Copy `skills/service-coverage` from the repo to `~/.claude/skills/service-coverage` so the agent knows which tool to use and to ask before creating anything.
+5. **Ask:** "How safe is payments-api right now?" or "Is ledger safe if Maya is out next week?"
+
+docs/BONUS-MCP.md has more prompts and what they return.
+
+## 6. Optional: load the sample into Teamwork Graph
+
+The bundled copy is enough for everything above. To see the same company come from Teamwork Graph instead, connect the app's sample connector. Nothing is fetched from outside Atlassian.
 
 1. Go to **Atlassian Administration** (admin.atlassian.com).
 2. Select **Apps**, then your site, then **Connected apps**.
@@ -22,33 +65,23 @@ Understudy ships with Fernhill Payments, a fictional team of 12 engineers with 5
 
 <!-- screenshot: docs/img/02-connections.png -->
 
-Loading takes under a minute. <!-- measured time: fill in after the install test -->
+Loading takes under a minute. <!-- measured time: fill in after the install test --> In Understudy, **Settings**, **Sources** shows the connector's state and where each lane's data came from.
 
-## 3. Open Understudy
+## 7. Optional: your own data
 
-1. In Jira, open **Apps** in the top bar, then **Understudy**.
-2. The **Coverage** tab shows five services across three lanes: code, incidents and docs. A red cell means nobody could step in, a yellow one means one person.
-3. Select a cell to see the pull requests, incidents and pages behind its count.
+In **Settings**, a Jira admin can switch to **This site's own data**. Understudy asks you to confirm first, because the map stays empty until you add a service map. Select **Draft from my data** to propose one from your repositories, Confluence pages and any incident-like Jira space, check it, then select **Save service map**. Code and docs come from Teamwork Graph, and incidents from Jira. You can switch back to the sample at any time.
 
-The map works straight after install, even before step 2 finishes, because a copy of the sample also ships inside the app. **Settings**, **Sources** shows where each lane's data came from.
+## Troubleshooting
 
-<!-- screenshot: docs/img/03-map.png -->
-
-## 4. Try the core loop
-
-1. **What if**: choose **Maya Lindqvist**. Four lanes fall to one person or nobody, and the Payments API runbook has no other editor.
-2. Select **Plan the handover**. Each gap gets a task and a suggested understudy.
-3. Choose a Jira space and select **Create 4 work items**. Fernhill's people are fictional, so the items are created unassigned, with the understudy's name in the title.
-4. Move the **Shadow the next payments-api incident** item to Done. Back on **Coverage**, select **Refresh**: payments-api incidents moves from 1 person to 2 people, and the change is listed at the top.
-
-## 5. Optional: ask Rovo
-
-On a site with Rovo, open **Rovo Chat**, choose the **Understudy** agent, and ask "Who could cover ledger next week?" or "Draft a handover for Maya". The core loop never needs Rovo.
-
-## 6. Optional: your own data
-
-In **Settings**, a Jira admin can switch to **This site's own data** and map each service to its repositories, an incident JQL, and its Confluence spaces. Code and docs come from Teamwork Graph, and incidents from Jira.
+| What you see | Why, and what to do |
+|---|---|
+| No Understudy agent in Rovo Chat, or MCP clients can't connect | The site doesn't have Rovo. The agent and the MCP tools need it. The Jira page works without it. |
+| You can't connect the sample connector or turn on the MCP tools | Those need an organization admin. The page still works on the bundled copy of the sample. |
+| The Coverage tab says "Map your services to start" | You're in live mode with no service map. Open **Settings**, select **Draft from my data** or paste a map, and save. Or switch back to the sample. |
+| An MCP client connects but lists no Understudy tools | An admin hasn't turned the app's tools on for this site (step 5.1). |
+| A yellow "Some data is still partial" box | A Teamwork Graph query ran out of time on the last read. Select **Read latest data** to fill in the rest. |
+| The panel still says Open after you closed the item | Reload the work item. Panels load once. |
 
 ## Privacy
 
-The map shows counts, never a ranking of people. What-if names one person at a time, saves nothing and notifies no one. A Jira admin can turn what-if off for the whole site in **Settings**.
+The map shows counts, never a ranking of people. Absence planning names one person at a time and notifies no one. Each plan is logged, and Jira admins see the last 20 in **Settings**. A Jira admin can turn absence planning off for the whole site; then the evidence lists hide names too.
