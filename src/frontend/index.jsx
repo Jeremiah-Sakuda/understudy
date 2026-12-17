@@ -168,7 +168,7 @@ function CoverageMap({ overview, onOpenCell }) {
     cells: [
       { key: 'service', content: 'Service', isSortable: true },
       ...LANES.map((l) => ({ key: l, content: LANE_LABELS[l] })),
-      { key: 'coverage', content: 'Coverage (weakest lane)', isSortable: true },
+      { key: 'coverage', content: 'Weakest lane', isSortable: true },
     ],
   };
   const rows = [...overview.services].sort(byRisk).map((s, i) => ({
@@ -216,6 +216,12 @@ function EvidenceModal({ cell, onClose, onPlan }) {
     ],
   }));
 
+  // Who appears most, so "one person is on almost all of it" doesn't need counting by eye.
+  const tally = new Map();
+  for (const item of state.data?.items ?? []) for (const p of item.people) if (p.name) tally.set(p.name, (tally.get(p.name) ?? 0) + 1);
+  const top = [...tally.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+  const total = state.data?.items?.length ?? 0;
+
   return (
     <Modal onClose={onClose} width="large">
         <ModalHeader>
@@ -231,7 +237,12 @@ function EvidenceModal({ cell, onClose, onPlan }) {
             </Text>
             {state.loading && <Spinner label="Loading the work behind this count" />}
             <ErrorMessage error={state.error} />
-            {state.data?.namesHidden && <Text>An admin has turned off what-if, so this list shows the work but not who did it.</Text>}
+            {state.data?.namesHidden && <Text>An admin has turned off absence planning, so this list shows the work but not who did it.</Text>}
+            {top.length > 0 && total > 1 && (
+              <Text>
+                Most often on it: {top.map(([name, n]) => `${name} (${n} of ${total})`).join(', ')}.
+              </Text>
+            )}
             {state.data && !rows.length && (
               <EmptyState
                 header="No recent work in this lane"
@@ -249,7 +260,7 @@ function EvidenceModal({ cell, onClose, onPlan }) {
           </Stack>
         </ModalBody>
         <ModalFooter>
-          <Button appearance="primary" onClick={onClose}>
+          <Button onClick={onClose}>
             Close
           </Button>
         </ModalFooter>
@@ -348,7 +359,7 @@ function WhatIf({ overview, selected, absence, onSelect, onAbsence, result, load
   if (!overview.whatIfEnabled) {
     return (
       <SectionMessage appearance="information" title="Absence planning is off">
-        <Text>A Jira admin turned off what-if on this site. The coverage map and handover plan for current gaps still work.</Text>
+        <Text>A Jira admin turned off absence planning on this site. The coverage map and handover plan for current gaps still work.</Text>
       </SectionMessage>
     );
   }
@@ -380,11 +391,11 @@ function WhatIf({ overview, selected, absence, onSelect, onAbsence, result, load
           />
         </Stack>
         <Stack space="space.100">
-          <Label labelFor="whatif-from">Away from (optional)</Label>
+          <Label labelFor="whatif-from">Away from</Label>
           <DatePicker id="whatif-from" value={absence.from ?? undefined} onChange={(v) => onAbsence({ from: v || null })} />
         </Stack>
         <Stack space="space.100">
-          <Label labelFor="whatif-to">Back on (optional)</Label>
+          <Label labelFor="whatif-to">Back on</Label>
           <DatePicker id="whatif-to" value={absence.to ?? undefined} onChange={(v) => onAbsence({ to: v || null })} />
         </Stack>
       </Inline>
@@ -394,6 +405,12 @@ function WhatIf({ overview, selected, absence, onSelect, onAbsence, result, load
       </Text>
       {loading && <Spinner label="Redrawing coverage" />}
       <ErrorMessage error={error} />
+      {!selected?.length && !loading && (
+        <EmptyState
+          header="Choose who will be away"
+          description="Understudy redraws the map without them and shows which lanes fall to one person or nobody."
+        />
+      )}
       {result && <WhatIfResult result={result} onPlan={onPlan} />}
     </Stack>
   );
@@ -556,11 +573,12 @@ function HandoverPlan({ overview, personId: absentId, personName, absence, proje
           <Stack space="space.050">
             <CountLozenge count={p.projected} />
             <Text size="small" color="color.text.subtle">
-              as practice at first
+              {countLabel(p.after)} → {countLabel(p.projected).toLowerCase()}, as practice: fades unless {p.candidate.name.split(' ')[0]} does real work
+              there
             </Text>
           </Stack>
         ) : (
-          <Text size="small">{Math.round(p.progress * 100)}% of the way; needs real work too</Text>
+          <Text size="small">{Math.round(p.progress * 100)}% of the way to counting. Needs more than one task.</Text>
         ),
       },
     ],
@@ -606,7 +624,7 @@ function HandoverPlan({ overview, personId: absentId, personName, absence, proje
       {plan && !plan.length && (
         <EmptyState
           header={personId ? `${personName} leaves no gaps` : 'Every lane has at least two people'}
-          description="Nothing to hand over right now. Try a what-if to check one person's areas."
+          description="Nothing to hand over right now. Plan an absence to check one person's areas."
         />
       )}
       {plan && plan.length > 0 && (
@@ -614,7 +632,7 @@ function HandoverPlan({ overview, personId: absentId, personName, absence, proje
           <DynamicTable
             head={{
               cells: [
-                { key: 'pick', content: '' },
+                { key: 'pick', content: 'Include' },
                 { key: 'gap', content: 'Gap' },
                 { key: 'task', content: 'Task' },
                 { key: 'who', content: 'Understudy' },
@@ -715,6 +733,7 @@ function Settings({ onChanged }) {
   const [view, setView] = useState(null);
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [mapText, setMapText] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [refreshResult, setRefreshResult] = useState(null);
@@ -735,8 +754,10 @@ function Settings({ onChanged }) {
   const save = async (patch) => {
     setSaving(true);
     setError(null);
+    setSaved(false);
     try {
       await call('updateSettings', patch);
+      setSaved(true);
       load();
       onChanged();
     } catch (err) {
@@ -788,6 +809,11 @@ function Settings({ onChanged }) {
   return (
     <Stack space="space.400">
       <ErrorMessage error={error} />
+      {saved && !saving && (
+        <Text size="small" color="color.text.success">
+          Saved.
+        </Text>
+      )}
 
       <Stack space="space.100">
         <Heading size="small">Default Jira space</Heading>
@@ -837,7 +863,7 @@ function Settings({ onChanged }) {
             </Stack>
           </SectionMessage>
         )}
-        {!isAdmin && <Text>Only a Jira admin can switch data or what-if.</Text>}
+        {!isAdmin && <Text>Only a Jira admin can switch data or turn absence planning on or off.</Text>}
       </Stack>
 
       {settings.mode === 'live' && (
@@ -867,10 +893,28 @@ function Settings({ onChanged }) {
       )}
 
       <Stack space="space.100">
+        <Heading size="small">Alerts</Heading>
+        <Toggle
+          id="alerts-toggle"
+          label="Comment in Jira when a lane drops to one person or nobody"
+          isChecked={settings.alertsEnabled !== false}
+          isDisabled={!isAdmin || saving}
+          onChange={() => save({ alertsEnabled: settings.alertsEnabled === false })}
+        />
+        <Text>
+          Each night Understudy checks for drops and comments on one "Understudy coverage watch" work item in the default space. Watch
+          that item to get the alerts by email.
+          {settings.watchIssueKey ? ' ' : ''}
+        </Text>
+        {settings.watchIssueKey && <Inline>{issueLink(settings.watchIssueKey)}</Inline>}
+        {!settings.projectKey && <Text size="small">Choose a default Jira space above to turn alerts on.</Text>}
+      </Stack>
+
+      <Stack space="space.100">
         <Heading size="small">Privacy</Heading>
         <Toggle
           id="whatif-toggle"
-          label="Allow what-if"
+          label="Allow absence planning"
           isChecked={settings.whatIfEnabled}
           isDisabled={!isAdmin || saving}
           onChange={() => save({ whatIfEnabled: !settings.whatIfEnabled })}
@@ -893,24 +937,6 @@ function Settings({ onChanged }) {
             )}
           </Stack>
         )}
-      </Stack>
-
-      <Stack space="space.100">
-        <Heading size="small">Alerts</Heading>
-        <Toggle
-          id="alerts-toggle"
-          label="Comment in Jira when a lane drops to one person or nobody"
-          isChecked={settings.alertsEnabled !== false}
-          isDisabled={!isAdmin || saving}
-          onChange={() => save({ alertsEnabled: settings.alertsEnabled === false })}
-        />
-        <Text>
-          Each night Understudy checks for drops and comments on one "Understudy coverage watch" work item in the default space. Watch
-          that item to get the alerts by email.
-          {settings.watchIssueKey ? ' ' : ''}
-        </Text>
-        {settings.watchIssueKey && <Inline>{issueLink(settings.watchIssueKey)}</Inline>}
-        {!settings.projectKey && <Text size="small">Choose a default Jira space above to turn alerts on.</Text>}
       </Stack>
 
       <Stack space="space.100">

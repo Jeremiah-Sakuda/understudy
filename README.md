@@ -12,7 +12,7 @@ A Forge app for Jira, for engineering managers planning an absence: parental lea
 
 ## Features
 
-- **Coverage map.** A headline that names the worst lanes in words ("payments-api: only one person could take an incident", "fraud-rules: nobody keeps the docs current"), services sorted riskiest first, and an Evidence link on every count that lists the pull requests, incidents and pages behind it.
+- **Coverage map.** A headline that names the worst lanes in words ("payments-api: only one person could take an incident", "fraud-rules: nobody keeps the docs current"), services sorted riskiest first, and every count opens the pull requests, incidents and pages behind it, with who appears most.
 - **Plan an absence.** Pick one person or several, with an optional reason and dates. The map redraws without them and lists the lanes that fall to one person or nobody, plus pages only they have edited. With a start date, handover items are due a week before it.
 - **Handover plan.** One task per gap with a suggested understudy and mentor. An "After the task" column shows whether the task alone gets that person over the bar or how far it gets them. A handover brief is ready to paste into a page, chat or email, and one click creates the Jira work items. Gaps with an open item show as in progress.
 - **Practice credit.** A closed handover counts as practice and fades within weeks (30-day decay instead of 90) unless the understudy does real work in that lane, after which it counts in full.

@@ -31,7 +31,7 @@ The **Plan an absence** tab opens with Maya Lindqvist, Parental leave and dates 
 4. Move the item to Done, then reload it. The panel now shows **Practice**: a closed handover counts right away, but fades within weeks unless the understudy does real work in that lane.
 5. Back in Understudy, on **Coverage**, select **Read latest data**. Payments-api incidents moves from 1 person to 2 people, the cell shows "1 in practice", and the change is listed at the top.
 
-On any count, select **Evidence** to see the pull requests, incidents and pages behind it. To keep an eye on coverage, add the **Understudy coverage** gadget to any Jira dashboard.
+Select any count to see the pull requests, incidents and pages behind it. To keep an eye on coverage, add the **Understudy coverage** gadget to any Jira dashboard.
 
 ## 4. Optional: ask Rovo
 
