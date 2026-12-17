@@ -65,4 +65,5 @@ Then follow [docs/INSTALL.md](docs/INSTALL.md) from step 2.
 - [Technology write-up](docs/TECHNOLOGY.md)
 - [Teamwork Graph bonus](docs/BONUS-TEAMWORK-GRAPH.md) and [Agents bonus](docs/BONUS-AGENTS.md)
 - [Text description](docs/DESCRIPTION.md)
+- [Codegeist 2026 rules summary](docs/RULES.md)
 - [Video script](docs/VIDEO-SCRIPT.md)

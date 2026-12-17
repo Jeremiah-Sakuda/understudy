@@ -9,7 +9,12 @@ Everything in the repo is built and tested locally (`npm test`, `npm run check`)
    npx forge login
    ```
    (The CLI is installed in the repo, so `npx forge` works without a global install.)
-2. **Provision two sites.** The Forge demo site from the Codegeist resources page (Jira, Confluence, JSM, Rovo), and a free developer site from go.atlassian.com/cloud-dev (no Rovo). You need to be org admin on both, because apps with Teamwork Graph scopes need an org admin to install.
+2. **Provision two sites.** First the free, Rovo-enabled Codegeist site, which Atlassian asks entrants to use instead of a trial (setup steps at codegeist2026.devpost.com/resources):
+   ```powershell
+   npx forge site provision
+   ```
+   Then a plain free developer site from go.atlassian.com/cloud-dev, with no Rovo. You need to be org admin on both, because apps with Teamwork Graph scopes need an org admin to install.
+2b. **Register on Devpost** at codegeist2026.devpost.com if you haven't. Only the first 300 eligible submissions get swag and 11,371 people have registered, so plan to submit as soon as the install link works (see step 16). You can keep editing until the deadline.
 3. **Register the app.** This replaces the placeholder `app.id` in `manifest.yml`. Commit the change.
    ```powershell
    npx forge register
@@ -57,7 +62,11 @@ Everything in the repo is built and tested locally (`npm test`, `npm run check`)
 
 14. **Record the video** from docs/VIDEO-SCRIPT.md: 4:40, no music, fictional names only, no outside logos. Upload it to YouTube as Public.
 15. **Check the three sourced numbers** in docs/DESCRIPTION.md against the original sources. They come from the PRD; I haven't verified them.
-16. **Submit.** Category: Apps for Software Teams. Bonuses: Teamwork Graph and Agents. Paste docs/DESCRIPTION.md, docs/TECHNOLOGY.md, docs/BONUS-TEAMWORK-GRAPH.md, docs/BONUS-AGENTS.md, docs/INSTALL.md, the install link and the video link. Submit a complete entry on Dec 21.
+16. **Submit**, as early as you have a working install link and video. Edits stay open until Dec 22, 12:00 pm PT.
+    - Category: Apps for Software Teams, with a one-line reason, for example "context for managers to see who can step in on each service".
+    - Bonuses: Best apps with Teamwork Graph integration, and Best Agents (Rovo/Assignable). A submission can win only one bonus.
+    - Paste docs/DESCRIPTION.md, docs/TECHNOLOGY.md, docs/BONUS-TEAMWORK-GRAPH.md, docs/BONUS-AGENTS.md and docs/INSTALL.md, plus the install link and the video link.
+    - Fields the PRD didn't plan for: the **App ID** from the developer console, the project start date (Dec 17, 2026), the Forge feedback and **AI tools** questions (answer honestly that you built with Claude Code), the survey questions and the eligibility checkboxes. See docs/RULES.md.
 
 ## After submitting
 
