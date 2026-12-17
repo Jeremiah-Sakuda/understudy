@@ -9,7 +9,8 @@
     "sample": "node --no-warnings scripts/generate-sample.js",
     "report": "node --no-warnings scripts/report.js",
     "check": "node --no-warnings scripts/check.js",
-    "queries": "node --no-warnings scripts/print-queries.js"
+    "queries": "node --no-warnings scripts/print-queries.js",
+    "calibrate": "node --no-warnings scripts/calibrate.js"
   },
   "dependencies": {
     "@forge/api": "^8.6.1",

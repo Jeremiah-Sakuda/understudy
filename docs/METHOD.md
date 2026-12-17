@@ -1,0 +1,67 @@
+# Scoring method and calibration
+
+How Understudy decides who "could step in", why it works that way, and how sensitive the answers are to its settings. The code is in `src/engine/`. It has no Forge imports and every rule here has a test in `test/`.
+
+## The model in four lines
+
+For a person *p*, a service *s* and a lane *L* (code, incidents or docs):
+
+1. **Contributions.** Each piece of work counts once per person: a pull request authored or reviewed, an incident assigned, resolved or reviewed afterwards, a page created or edited. It is dated at the person's latest touch, so ten edits to one page count once.
+2. **Weight.** *w(p, s, L)* is the sum over those contributions of e^(−age / 90 days). Work from last week counts about 1, work from three months ago about 0.37, and work from a year ago almost nothing.
+3. **Understudy.** *p* is an understudy in *(s, L)* when *w ≥ max(1.5, 0.25 × the most active person's weight)*. In plain words: about two pieces of recent work, and at least a quarter of what the lane's expert has.
+4. **Coverage.** The number of understudies in a lane. A service's headline coverage is its weakest lane. The map shows all three lanes, so you can always see which lane it is.
+
+## Why these choices
+
+| Choice | Why | What it gives up |
+|---|---|---|
+| Three lanes, not just code | Most key-person risk sits in incident handling and runbooks. Code-only tools can't see it. | Needs a service-to-artifact map (drafted for you in live mode). |
+| Decay instead of a fixed window | No cliff at day 90. Old knowledge fades gradually, as it does for people. | One more parameter (tau). |
+| Absolute floor (1.5) | One drive-by review doesn't make someone a backup. | A small, new team may show more zeros at first. |
+| Relative share (25% of the leader) | In a busy lane, someone with two touches is not a real backup for someone with forty. | Depends on the leader. See "what-if keeps today's bar" for why this can't be gamed by removing the leader. |
+| Headline = weakest lane | A service is only as safe as its thinnest lane. "Great code coverage, nobody can run the pager" is still a risk. | Hides which lane. The map shows all three, and the evidence view shows the work. |
+| Counts, not scores | Coverage is about services. The page never ranks people and never shows weights. | Less detail for the curious. Evidence lists the work itself. |
+
+## What-if keeps today's bar
+
+An absence plan asks: "of the people who could step in today, who is left?" The bar for each lane is computed with everyone present and then held fixed.
+
+Recomputing it without the person would be wrong. Removing a lane's expert lowers the 25% bar, so people who were never real backups could suddenly count, and the lane would look *safer* because its expert is gone. Holding the bar fixed means counts can only fall. Each gap is then a lane where the absent person was one of the understudies. There is a test for this case: `what-if keeps today's bar`.
+
+## Handover credit is practice until real work follows
+
+A finished handover work item, such as shadowing an incident or co-editing a runbook, counts as one contribution for the person who did it, but as **practice**:
+
+- Practice fades with a 30-day time constant instead of 90. A ticket closed with nothing behind it drops out of the count within weeks.
+- If that person then does real work in the same service and lane after the item was created, such as handling an incident or reviewing a pull request, the credit is **evidenced** and ages normally.
+- The map shows how many understudies in a lane are there only through practice ("1 in practice"). The issue panel on each handover item says Open, Practice or Counts in full.
+
+So closing tickets can't inflate coverage for long. What lasts is the real exposure the ticket set up. Tests: `a closed handover is practice: it fades within weeks unless real work follows`.
+
+## Sensitivity
+
+`npm run calibrate` re-scores the Fernhill sample under 48 settings: tau of 60, 90, 120 and 180 days, a floor of 1, 1.25, 1.5 and 2, and a share of 15%, 25% and 35%. For each it counts how many of the 15 lane counts change and whether Maya's absence still shows the same four gaps.
+
+| Result | Settings |
+|---|---|
+| Whole map unchanged | 32 of 48 |
+| Maya's absence shows the same four gaps | 32 of 48 |
+| Share (15% to 35%) changes anything, at tau 60 or 90 days and a floor of 1.25 or more | No |
+| A floor of 2 with tau 60 or 90 | Changes 2 to 7 cells. Too strict: real backups with a couple of recent incidents drop out. |
+| A floor of 1 | Changes 1 to 3 cells. Too loose: one or two old touches start to count. |
+
+Before the fixed-bar change above, Maya's story held in only 15 of the 48 settings. Most of that instability came from the bar dropping when the expert was removed.
+
+What this does and doesn't show: the sample is designed, so this checks that the answers don't hinge on a knife-edge parameter. It does not prove the defaults are right for every team. The test suite also checks margins: on the sample, every understudy clears its bar by at least 20%, and everyone else stays at least 10% below it.
+
+## Known limits
+
+- **Exposure, not skill.** The model counts recent hands-on work. It doesn't know seniority, availability, time zones, or who else is away at the same time. The handover plan avoids people who already carry many lanes (a load penalty), but the manager makes the final call.
+- **Reviewer and editor times** are approximated from the artifact's last update when the source has no per-person timestamp (Teamwork Graph relationships). The margin test checks the scorer tolerates this.
+- **Incidents in live mode** come from Jira JQL (assignee and resolution) or Teamwork Graph assignees. Who was in the war room, on-call rotations and chat aren't visible yet.
+- **Bursts.** Twenty pull requests in one week count as twenty contributions. Decay limits how long a burst matters, but doesn't cap it.
+- **The mapping is the hard part in live mode.** "Draft from my data" proposes one service per repository and attaches Confluence spaces and an incident query by name. An admin should review it before saving.
+
+## Tuning
+
+The defaults are in `src/engine/constants.js` (`tauDays`, `floor`, `relativeShare`, `practiceTauDays`). The sweep above is the quickest way to see what a change would do before making it.

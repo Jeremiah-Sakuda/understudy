@@ -17,15 +17,42 @@ export function soleEditorPages(dataset, personId) {
 }
 
 /**
+ * Today's coverage without one person, at today's bar: "who could step in today, minus them".
+ * Removing the most active person must not lower the bar for everyone else, or a lane could
+ * look covered only because its expert is gone. So counts can only fall, never rise.
+ */
+export function withoutPerson(coverage, personId) {
+  return {
+    ...coverage,
+    excluded: [...(coverage.excluded ?? []), personId],
+    services: coverage.services.map((s) => {
+      const lanes = {};
+      for (const lane of LANES) {
+        const l = s.lanes[lane];
+        const understudies = l.understudies.filter((u) => u.personId !== personId);
+        lanes[lane] = {
+          ...l,
+          count: understudies.length,
+          practiceCount: understudies.filter((u) => u.practice).length,
+          understudies,
+          contributors: l.contributors.filter((c) => c.personId !== personId),
+        };
+      }
+      const cov = Math.min(...LANES.map((l) => lanes[l].count));
+      return { ...s, coverage: cov, weakestLanes: LANES.filter((l) => lanes[l].count === cov), lanes };
+    }),
+  };
+}
+
+/**
  * Redraws coverage without one person (FR-3).
  * `gaps` lists the lanes this absence pushes down to zero or one.
  * `holds` lists the lanes where the person currently counts as an understudy.
  */
 export function simulateAbsence(dataset, personId, opts = {}) {
   const contributions = opts.contributions ?? toContributions(dataset);
-  const base = { now: opts.now, scoring: opts.scoring };
-  const before = coverageFromContributions(contributions, dataset.services, base);
-  const after = coverageFromContributions(contributions, dataset.services, { ...base, exclude: [personId] });
+  const before = coverageFromContributions(contributions, dataset.services, { now: opts.now, scoring: opts.scoring });
+  const after = withoutPerson(before, personId);
 
   const gaps = [];
   const holds = [];

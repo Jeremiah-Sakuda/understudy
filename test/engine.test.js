@@ -150,3 +150,22 @@ test('rebasing shifts every timestamp by the same amount', () => {
   const b = computeCoverage(moved, { now: later });
   assert.deepEqual(a.services[0].lanes.code.contributors, b.services[0].lanes.code.contributors);
 });
+
+test("what-if keeps today's bar: removing the expert never makes others count", () => {
+  // a is the expert (6 incidents); b and c have 1.3-ish weight each, below a's quarter but over a lowered floor.
+  const inc = (id, who, days) => ({ id, serviceId: 'svc', title: id, assignee: who, openedAt: ago(days) });
+  const ds = tiny({
+    incidents: [
+      ...[1, 2, 3, 4, 5, 6, 7, 8].map((d) => inc(`a${d}`, 'a', d)),
+      inc('b1', 'b', 30), inc('b2', 'b', 40),
+      inc('c1', 'c', 30), inc('c2', 'c', 40),
+    ],
+  });
+  const scoring = { floor: 1.2 };
+  const before = computeCoverage(ds, { now: NOW, scoring }).services[0].lanes.incidents;
+  assert.equal(before.count, 1, 'only the expert clears a quarter of the leader');
+  const sim = simulateAbsence(ds, 'a', { now: NOW, scoring });
+  const after = sim.after.services[0].lanes.incidents;
+  assert.equal(after.count, 0, 'b and c do not suddenly qualify because a is away');
+  assert.deepEqual(sim.gaps.map((g) => [g.lane, g.before, g.after]), [['incidents', 1, 0]]);
+});
