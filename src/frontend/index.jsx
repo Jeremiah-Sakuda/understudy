@@ -44,6 +44,8 @@ const LANE_HINTS = {
 const STATE_APPEARANCE = { none: 'removed', single: 'moved', held: 'success' };
 
 const TAB = { map: 0, whatIf: 1, plan: 2, settings: 3 };
+const REASONS = ['Holiday', 'Parental leave', 'Sick leave', 'Leaving the team', 'Other'].map((r) => ({ label: r, value: r }));
+const DEMO_PERSON = 'fh-maya';
 
 async function call(name, payload) {
   const res = await invoke(name, payload);
@@ -56,6 +58,12 @@ const laneName = (lane) => LANE_LABELS[lane].toLowerCase();
 const dateLabel = (iso) =>
   iso ? new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
 const stateOf = (n) => (n <= 0 ? 'none' : n === 1 ? 'single' : 'held');
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const issueLink = (key) => (
+  <Link key={key} href={`/browse/${key}`} openNewTab>
+    {key}
+  </Link>
+);
 
 function CountLozenge({ count, bold }) {
   return (
@@ -83,33 +91,83 @@ function ErrorMessage({ error }) {
 
 // ---------------------------------------------------------------- coverage map
 
+/** Riskiest first: lowest coverage, then fewest people across all lanes. */
+const byRisk = (a, b) =>
+  a.coverage - b.coverage ||
+  LANES.reduce((n, l) => n + a.lanes[l].count, 0) - LANES.reduce((n, l) => n + b.lanes[l].count, 0) ||
+  a.name.localeCompare(b.name);
+
+function Headline({ services }) {
+  const cells = services.flatMap((s) => LANES.map((l) => s.lanes[l].count));
+  const none = cells.filter((n) => n === 0).length;
+  const single = cells.filter((n) => n === 1).length;
+  const atRisk = services.filter((s) => s.coverage <= 1).length;
+  if (!none && !single) {
+    return (
+      <SectionMessage appearance="success" title="Every lane has at least two people who could step in">
+        <Text>Nothing rests on one person right now. Plan an absence to check a specific person's areas.</Text>
+      </SectionMessage>
+    );
+  }
+  return (
+    <SectionMessage appearance={none ? 'warning' : 'information'} title={`${plural(atRisk, 'service is', 'services are')} one person or less from trouble`}>
+      <Text>
+        {none ? `${plural(none, 'lane has', 'lanes have')} nobody who could step in. ` : ''}
+        {single ? `${plural(single, 'lane rests', 'lanes rest')} on one person. ` : ''}
+        The riskiest services are at the top. Select a count to see the work behind it.
+      </Text>
+    </SectionMessage>
+  );
+}
+
+function LaneCell({ service, lane, onOpen }) {
+  const l = service.lanes[lane];
+  return (
+    <Pressable xcss={cellButton} onClick={() => onOpen(service, lane)}>
+      <Inline space="space.075" alignBlock="center">
+        <CountLozenge count={l.count} />
+        <Text size="small" color="color.text.subtle">
+          {l.practiceCount ? `${l.practiceCount} in practice · ` : ''}Evidence
+        </Text>
+      </Inline>
+    </Pressable>
+  );
+}
+
 function CoverageMap({ overview, onOpenCell }) {
   const head = {
     cells: [
       { key: 'service', content: 'Service', isSortable: true },
       ...LANES.map((l) => ({ key: l, content: LANE_LABELS[l] })),
-      { key: 'coverage', content: 'Coverage', isSortable: true },
+      { key: 'coverage', content: 'Coverage (weakest lane)', isSortable: true },
     ],
   };
-  const rows = overview.services.map((s) => ({
+  const rows = [...overview.services].sort(byRisk).map((s, i) => ({
     key: s.id,
     cells: [
-      { key: 'service', content: <Text weight="semibold">{s.name}</Text> },
-      ...LANES.map((lane) => ({
-        key: lane,
-        content: (
-          <Pressable xcss={cellButton} onClick={() => onOpenCell(s, lane)}>
-            <CountLozenge count={s.lanes[lane].count} />
-          </Pressable>
-        ),
-      })),
-      { key: 'coverage', content: <CountLozenge count={s.coverage} bold /> },
+      { key: s.name, content: <Text weight="semibold">{s.name}</Text> },
+      ...LANES.map((lane) => ({ key: `${lane}-${s.lanes[lane].count}`, content: <LaneCell service={s} lane={lane} onOpen={onOpenCell} /> })),
+      // DynamicTable sorts by cell key: coverage first, then the risk order above.
+      { key: s.coverage * 100 + i, content: <CountLozenge count={s.coverage} bold /> },
     ],
   }));
   return <DynamicTable caption="Who could step in, by service" head={head} rows={rows} />;
 }
 
-function EvidenceModal({ cell, onClose }) {
+function Legend() {
+  return (
+    <Inline space="space.150" alignBlock="center" shouldWrap>
+      <CountLozenge count={0} />
+      <Text size="small">nobody could step in</Text>
+      <CountLozenge count={1} />
+      <Text size="small">one person holds it</Text>
+      <CountLozenge count={2} />
+      <Text size="small">shared</Text>
+    </Inline>
+  );
+}
+
+function EvidenceModal({ cell, onClose, onPlan }) {
   const [state, setState] = useState({ loading: true });
   useEffect(() => {
     call('getEvidence', { serviceId: cell.service.id, lane: cell.lane })
@@ -121,7 +179,10 @@ function EvidenceModal({ cell, onClose }) {
     key: `${item.type}-${item.id}`,
     cells: [
       { key: 'item', content: item.url ? <Link href={item.url} openNewTab>{item.title}</Link> : <Text>{item.title}</Text> },
-      { key: 'people', content: <Text>{item.people.map((p) => `${p.name} (${p.roles.join(', ').toLowerCase()})`).join('; ')}</Text> },
+      {
+        key: 'people',
+        content: <Text>{item.people.map((p) => (p.name ? `${p.name} (${p.roles.join(', ').toLowerCase()})` : p.roles.join(', '))).join('; ')}</Text>,
+      },
       { key: 'when', content: <Text>{dateLabel(item.latestAt)}</Text> },
     ],
   }));
@@ -142,10 +203,21 @@ function EvidenceModal({ cell, onClose }) {
             </Text>
             {state.loading && <Spinner label="Loading the work behind this count" />}
             <ErrorMessage error={state.error} />
-            {state.data && !rows.length && <Text>No recent work in this lane. Assign a handover to give someone their first exposure.</Text>}
+            {state.data?.namesHidden && <Text>An admin has turned off what-if, so this list shows the work but not who did it.</Text>}
+            {state.data && !rows.length && (
+              <EmptyState
+                header="No recent work in this lane"
+                description="Nobody has touched this lane in the last few months. A handover gives someone their first real exposure."
+                primaryAction={
+                  <Button appearance="primary" onClick={onPlan}>
+                    Plan a handover
+                  </Button>
+                }
+              />
+            )}
             {rows.length > 0 && (
               <DynamicTable
-                head={{ cells: [{ key: 'item', content: 'Work' }, { key: 'people', content: 'People' }, { key: 'when', content: 'Last touched' }] }}
+                head={{ cells: [{ key: 'item', content: 'Work' }, { key: 'people', content: state.data.namesHidden ? 'Roles' : 'People' }, { key: 'when', content: 'Last touched' }] }}
                 rows={rows}
                 rowsPerPage={10}
               />
@@ -184,16 +256,57 @@ function SourceNote({ overview }) {
   const from = (lane) =>
     ({ graph: 'Teamwork Graph', bundled: 'the sample bundled with the app', jira: 'Jira incidents', none: 'nowhere yet' })[p[lane]] ?? 'nowhere yet';
   return (
-    <Text>
-      Code from {from('code')}. Incidents from {from('incidents')}. Docs from {from('docs')}.
-      {overview.syncedAt ? ` Last read ${dateLabel(overview.syncedAt)}.` : ''}
+    <Stack space="space.100">
+      <Text size="small" color="color.text.subtle">
+        Code from {from('code')}. Incidents from {from('incidents')}. Docs from {from('docs')}.
+        {overview.syncedAt ? ` Last read ${dateLabel(overview.syncedAt)}.` : ''}
+      </Text>
+      {p.incomplete?.length > 0 && (
+        <SectionMessage appearance="warning" title="Some data is still partial">
+          <Text>
+            {p.incomplete.join(', ')} ran out of time on the last read, so some counts may be low. Read the latest data again to fill in
+            the rest.
+          </Text>
+        </SectionMessage>
+      )}
+    </Stack>
+  );
+}
+
+function HowWeCount() {
+  return (
+    <Text size="small" color="color.text.subtle">
+      How we count: someone is an understudy in a lane once they have about two pieces of recent work there and at least a quarter of
+      the most active person's. Work fades over about three months. A finished handover counts as practice, which fades within weeks
+      unless real work follows.
     </Text>
+  );
+}
+
+function TryIt({ onTry }) {
+  return (
+    <SectionMessage appearance="discovery" title="Try it in 30 seconds">
+      <Stack space="space.100">
+        <Text>Maya Lindqvist starts six weeks of parental leave soon. See what she holds, then plan her handover.</Text>
+        <Inline>
+          <Button appearance="primary" onClick={onTry}>
+            Plan Maya's leave
+          </Button>
+        </Inline>
+      </Stack>
+    </SectionMessage>
   );
 }
 
 function MyLanes({ mine }) {
   if (!mine) return null;
-  if (!mine.holds.length) return <Text>You don't count as an understudy on any lane yet.</Text>;
+  if (!mine.holds.length) {
+    return (
+      <SectionMessage appearance="information" title="Your lanes (only you see this)">
+        <Text>You don't count as an understudy on any lane yet. A handover task is a good way to start.</Text>
+      </SectionMessage>
+    );
+  }
   return (
     <SectionMessage appearance="information" title="Your lanes (only you see this)">
       <Text>
@@ -208,11 +321,11 @@ function MyLanes({ mine }) {
 
 // ---------------------------------------------------------------- what-if
 
-function WhatIf({ overview, selected, onSelect, result, loading, error, onPlan }) {
+function WhatIf({ overview, selected, reason, onSelect, onReason, result, loading, error, onPlan }) {
   if (!overview.whatIfEnabled) {
     return (
-      <SectionMessage appearance="information" title="What-if is off">
-        <Text>A Jira admin turned off what-if on this site. The coverage map and handover plan still work.</Text>
+      <SectionMessage appearance="information" title="Absence planning is off">
+        <Text>A Jira admin turned off what-if on this site. The coverage map and handover plan for current gaps still work.</Text>
       </SectionMessage>
     );
   }
@@ -220,11 +333,27 @@ function WhatIf({ overview, selected, onSelect, result, loading, error, onPlan }
   const value = options.find((o) => o.value === selected) ?? null;
   return (
     <Stack space="space.300">
-      <Stack space="space.100">
-        <Label labelFor="whatif-person">Who might step away?</Label>
-        <Select inputId="whatif-person" options={options} value={value} placeholder="Choose a person" onChange={(o) => onSelect(o?.value ?? null)} />
-        <Text>Understudy redraws the map without them. Nothing is saved and nobody is notified.</Text>
-      </Stack>
+      <Inline space="space.200" shouldWrap>
+        <Stack space="space.100">
+          <Label labelFor="whatif-person">Who will be away?</Label>
+          <Select inputId="whatif-person" options={options} value={value} placeholder="Choose a person" onChange={(o) => onSelect(o?.value ?? null, reason)} />
+        </Stack>
+        <Stack space="space.100">
+          <Label labelFor="whatif-reason">Why (optional)</Label>
+          <Select
+            inputId="whatif-reason"
+            options={REASONS}
+            value={REASONS.find((r) => r.value === reason) ?? null}
+            placeholder="Holiday, leave…"
+            isClearable
+            onChange={(o) => onReason(o?.value ?? null)}
+          />
+        </Stack>
+      </Inline>
+      <Text>
+        Understudy redraws the map without them, so you can cover their areas before they go. Nobody is notified. Admins can see that
+        a plan was run, in Settings.
+      </Text>
       {loading && <Spinner label="Redrawing coverage" />}
       <ErrorMessage error={error} />
       {result && <WhatIfResult result={result} onPlan={onPlan} />}
@@ -244,7 +373,7 @@ function WhatIfResult({ result, onPlan }) {
   }));
   return (
     <Stack space="space.300">
-      <Heading size="medium">Without {result.personName}</Heading>
+      <Heading size="medium">While {result.personName} is away</Heading>
       {!result.gaps.length ? (
         <Text>No lane falls to one person or nobody. {result.personName}'s work is already shared.</Text>
       ) : (
@@ -258,7 +387,7 @@ function WhatIfResult({ result, onPlan }) {
                 { key: 'service', content: 'Service' },
                 { key: 'lane', content: 'Lane' },
                 { key: 'now', content: 'Today' },
-                { key: 'after', content: `Without ${result.personName.split(' ')[0]}` },
+                { key: 'after', content: `While ${result.personName.split(' ')[0]} is away` },
               ],
             }}
             rows={gapRows}
@@ -329,12 +458,15 @@ function HandoverPlan({ overview, personId, personName, projects, onCreated, onC
       {
         key: 'pick',
         content: p.pendingIssueKey ? (
-          <Lozenge appearance="inprogress">{p.pendingIssueKey}</Lozenge>
+          <Inline space="space.050" alignBlock="center">
+            <Lozenge appearance="inprogress">In progress</Lozenge>
+            {issueLink(p.pendingIssueKey)}
+          </Inline>
         ) : (
           <Checkbox
             isChecked={Boolean(checked[p.id])}
             isDisabled={!p.candidate}
-            label=""
+            label={`Include: ${p.task.title}`}
             onChange={() => setChecked((c) => ({ ...c, [p.id]: !c[p.id] }))}
           />
         ),
@@ -384,7 +516,8 @@ function HandoverPlan({ overview, personId, personName, projects, onCreated, onC
         <Heading size="medium">Current gaps</Heading>
       )}
       <Text>
-        Each task gives one person real exposure to a lane. When its work item is done, Understudy counts it and updates coverage.
+        Each task gives one person real exposure to a lane. A finished task counts as practice right away, and as full credit once that
+        person does real work in the lane.
       </Text>
       <ErrorMessage error={error} />
       {!plan && !error && <Spinner label="Building the plan" />}
@@ -427,7 +560,11 @@ function HandoverPlan({ overview, personId, personName, projects, onCreated, onC
       {result && (
         <SectionMessage appearance={result.failed.length ? 'warning' : 'success'} title={`Created ${result.created.length} work ${result.created.length === 1 ? 'item' : 'items'}`}>
           <Stack space="space.050">
-            {result.created.length > 0 && <Text>{result.created.map((c) => c.issueKey).join(', ')}</Text>}
+            {result.created.length > 0 && (
+              <Inline space="space.100" shouldWrap>
+                {result.created.map((c) => issueLink(c.issueKey))}
+              </Inline>
+            )}
             {result.failed.map((f) => (
               <Text key={f.proposalId}>
                 {f.proposalId}: {f.error}
@@ -447,10 +584,19 @@ function HandoverList({ handovers, services }) {
   const rows = handovers.map((h) => ({
     key: h.issueKey,
     cells: [
-      { key: 'key', content: <Text>{h.issueKey}</Text> },
+      { key: 'key', content: issueLink(h.issueKey) },
       { key: 'gap', content: <Text>{`${name(h.serviceId)} ${laneName(h.lane)}`}</Text> },
       { key: 'who', content: <Text>{h.personName}</Text> },
-      { key: 'status', content: h.closedAt ? <Lozenge appearance="success">Done {dateLabel(h.closedAt)}</Lozenge> : <Lozenge appearance="inprogress">Open</Lozenge> },
+      {
+        key: 'status',
+        content: !h.closedAt ? (
+          <Lozenge appearance="inprogress">Open</Lozenge>
+        ) : h.practice ? (
+          <Lozenge appearance="moved">Done, practice</Lozenge>
+        ) : (
+          <Lozenge appearance="success">Done, counts in full</Lozenge>
+        ),
+      },
     ],
   }));
   return (
@@ -480,6 +626,9 @@ function Settings({ onChanged }) {
   const [mapText, setMapText] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [refreshResult, setRefreshResult] = useState(null);
+  const [confirmLive, setConfirmLive] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
+  const [suggestNote, setSuggestNote] = useState(null);
 
   const load = useCallback(() => {
     call('getSettings')
@@ -502,6 +651,28 @@ function Settings({ onChanged }) {
       setError(err.message);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const suggest = async () => {
+    setSuggesting(true);
+    setError(null);
+    try {
+      const res = await call('suggestServiceMap');
+      if (res.serviceMap.length) {
+        setMapText(JSON.stringify(res.serviceMap, null, 2));
+        setSuggestNote(`Drafted ${plural(res.serviceMap.length, 'service', 'services')} from your repositories and pages. Check it, then save.`);
+      } else {
+        setSuggestNote(
+          res.configured
+            ? 'No repositories found in Teamwork Graph yet. Start from the example instead.'
+            : 'Teamwork Graph queries are not set up yet, so there is nothing to draft from. Start from the example instead.',
+        );
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSuggesting(false);
     }
   };
 
@@ -548,8 +719,32 @@ function Settings({ onChanged }) {
             { name: 'mode', value: 'sample', label: 'Sample company: Fernhill Payments, a fictional team' },
             { name: 'mode', value: 'live', label: "This site's own data" },
           ]}
-          onChange={(e) => save({ mode: e.target.value })}
+          onChange={(e) => (e.target.value === 'live' && !settings.serviceMap?.length ? setConfirmLive(true) : save({ mode: e.target.value }))}
         />
+        {confirmLive && (
+          <SectionMessage appearance="warning" title="Switch to this site's data?">
+            <Stack space="space.100">
+              <Text>
+                Coverage starts empty until you add a service map below. Understudy can draft one from your repositories and pages. You
+                can switch back to the sample at any time.
+              </Text>
+              <Inline space="space.100">
+                <Button
+                  appearance="primary"
+                  onClick={() => {
+                    setConfirmLive(false);
+                    save({ mode: 'live' });
+                  }}
+                >
+                  Switch
+                </Button>
+                <Button appearance="subtle" onClick={() => setConfirmLive(false)}>
+                  Keep the sample
+                </Button>
+              </Inline>
+            </Stack>
+          </SectionMessage>
+        )}
         {!isAdmin && <Text>Only a Jira admin can switch data or what-if.</Text>}
       </Stack>
 
@@ -567,8 +762,12 @@ function Settings({ onChanged }) {
             placeholder={SERVICE_MAP_EXAMPLE}
             onChange={(e) => setMapText(e.target.value)}
           />
-          <Inline>
-            <LoadingButton isLoading={saving} isDisabled={!isAdmin} onClick={() => save({ serviceMap: mapText || '[]' })}>
+          {suggestNote && <Text>{suggestNote}</Text>}
+          <Inline space="space.100">
+            <LoadingButton isLoading={suggesting} isDisabled={!isAdmin} onClick={suggest}>
+              Draft from my data
+            </LoadingButton>
+            <LoadingButton appearance="primary" isLoading={saving} isDisabled={!isAdmin} onClick={() => save({ serviceMap: mapText || '[]' })}>
               Save service map
             </LoadingButton>
           </Inline>
@@ -585,9 +784,23 @@ function Settings({ onChanged }) {
           onChange={() => save({ whatIfEnabled: !settings.whatIfEnabled })}
         />
         <Text>
-          The map shows counts, never a ranking of people. What-if names one person at a time and saves nothing. Turn it off to
-          hide it for everyone on this site.
+          The map shows counts, never a ranking of people. Absence planning names one person at a time, and each run is logged below
+          for admins. Turn it off to hide it, and the names in the evidence, for everyone on this site.
         </Text>
+        {isAdmin && (
+          <Stack space="space.050">
+            <Text weight="semibold">Recent absence plans</Text>
+            {view.audit?.length ? (
+              view.audit.map((a, i) => (
+                <Text key={i} size="small">
+                  {dateLabel(a.at)}: {a.by} planned for {a.subject}
+                </Text>
+              ))
+            ) : (
+              <Text size="small">None yet.</Text>
+            )}
+          </Stack>
+        )}
       </Stack>
 
       <Stack space="space.100">
@@ -612,7 +825,7 @@ function Settings({ onChanged }) {
         <Text>Teamwork Graph queries ready: {queries.length ? queries.join(', ') : 'none yet'}.</Text>
         <Inline>
           <LoadingButton isLoading={refreshing} onClick={refresh}>
-            Read data again
+            Check sources
           </LoadingButton>
         </Inline>
         {refreshResult && (
@@ -637,9 +850,12 @@ function Header({ overview, onRefresh, refreshing }) {
     <Stack space="space.100">
       <Inline spread="space-between" alignBlock="center">
         <Heading size="large">Understudy</Heading>
-        <LoadingButton appearance="subtle" isLoading={refreshing} onClick={onRefresh}>
-          Refresh
-        </LoadingButton>
+        <Inline space="space.100" alignBlock="center">
+          {refreshing && <Text size="small" color="color.text.subtle">Reading the latest data…</Text>}
+          <LoadingButton appearance="subtle" isLoading={refreshing} onClick={onRefresh}>
+            Read latest data
+          </LoadingButton>
+        </Inline>
       </Inline>
       <Text>Know who steps in before someone steps away.</Text>
       {overview?.mode === 'sample' && (
@@ -661,23 +877,31 @@ function App() {
   const [projects, setProjects] = useState([]);
 
   const [person, setPerson] = useState(null);
+  const [reason, setReason] = useState(null);
   const [whatIf, setWhatIf] = useState({ result: null, loading: false, error: null });
 
   const loadOverview = useCallback(async (refresh = false) => {
     try {
-      setOverview(await call('getOverview', { refresh }));
+      const next = await call('getOverview', { refresh });
+      setOverview(next);
       setError(null);
+      return next;
     } catch (err) {
       setError(err.message);
+      return null;
     }
   }, []);
 
-  useEffect(() => {
-    loadOverview();
-    call('getSettings')
-      .then((v) => setProjects(v.projects))
-      .catch(() => setProjects([]));
-  }, [loadOverview]);
+  const runWhatIf = async (personId, why = reason) => {
+    setPerson(personId);
+    if (!personId) return setWhatIf({ result: null, loading: false, error: null });
+    setWhatIf({ result: null, loading: true, error: null });
+    try {
+      setWhatIf({ result: await call('whatIf', { personId, reason: why ?? undefined }), loading: false, error: null });
+    } catch (err) {
+      setWhatIf({ result: null, loading: false, error: err.message });
+    }
+  };
 
   const refresh = async () => {
     setRefreshing(true);
@@ -686,15 +910,23 @@ function App() {
     setRefreshing(false);
   };
 
-  const runWhatIf = async (personId) => {
-    setPerson(personId);
-    if (!personId) return setWhatIf({ result: null, loading: false, error: null });
-    setWhatIf({ result: null, loading: true, error: null });
-    try {
-      setWhatIf({ result: await call('whatIf', { personId }), loading: false, error: null });
-    } catch (err) {
-      setWhatIf({ result: null, loading: false, error: err.message });
-    }
+  useEffect(() => {
+    // Paint from the cache first; if it's stale, read the latest data in the background.
+    loadOverview().then(async (first) => {
+      if (!first?.stale) return;
+      setRefreshing(true);
+      await loadOverview(true);
+      setRefreshing(false);
+    });
+    call('getSettings')
+      .then((v) => setProjects(v.projects))
+      .catch(() => setProjects([]));
+  }, [loadOverview]);
+
+  const tryDemo = () => {
+    setReason('Parental leave');
+    runWhatIf(DEMO_PERSON, 'Parental leave');
+    setTab(TAB.whatIf);
   };
 
   const personName = useMemo(() => overview?.people.find((p) => p.id === person)?.name ?? null, [overview, person]);
@@ -702,8 +934,12 @@ function App() {
   if (!overview) {
     return error ? (
       <Box padding="space.300">
-        <ErrorMessage error={error} />
-        <Button onClick={() => loadOverview()}>Try again</Button>
+        <Stack space="space.200">
+          <ErrorMessage error={error} />
+          <Inline>
+            <Button onClick={() => loadOverview()}>Try again</Button>
+          </Inline>
+        </Stack>
       </Box>
     ) : (
       <Box padding="space.300">
@@ -722,7 +958,7 @@ function App() {
         <Tabs id="understudy-tabs" selected={tab} onChange={(i) => setTab(i)}>
           <TabList>
             <Tab>Coverage</Tab>
-            <Tab>What if</Tab>
+            <Tab>Plan an absence</Tab>
             <Tab>Handover plan</Tab>
             <Tab>Settings</Tab>
           </TabList>
@@ -741,13 +977,12 @@ function App() {
               ) : (
                 <Stack space="space.200">
                   <ChangeSummary delta={overview.delta} services={overview.services} />
+                  <Headline services={overview.services} />
+                  {overview.mode === 'sample' && overview.whatIfEnabled && !whatIf.result && <TryIt onTry={tryDemo} />}
                   <MyLanes mine={overview.mine} />
                   <CoverageMap overview={overview} onOpenCell={(service, lane) => setCell({ service, lane })} />
-                  <Text>
-                    Someone counts as an understudy in a lane once they have about two pieces of recent work there and at least a
-                    quarter of the most active person's. A service's coverage is its weakest lane. Select a cell to see the work
-                    behind it.
-                  </Text>
+                  <Legend />
+                  <HowWeCount />
                   <SourceNote overview={overview} />
                 </Stack>
               )}
@@ -758,6 +993,8 @@ function App() {
               <WhatIf
                 overview={overview}
                 selected={person}
+                reason={reason}
+                onReason={setReason}
                 onSelect={runWhatIf}
                 result={whatIf.result}
                 loading={whatIf.loading}
@@ -769,7 +1006,6 @@ function App() {
           <TabPanel>
             <Box paddingBlock="space.200">
               <HandoverPlan
-                key={person ?? 'current'}
                 overview={overview}
                 personId={overview.whatIfEnabled ? person : null}
                 personName={personName}
@@ -786,7 +1022,16 @@ function App() {
           </TabPanel>
         </Tabs>
       </Stack>
-      {cell && <EvidenceModal cell={cell} onClose={() => setCell(null)} />}
+      {cell && (
+        <EvidenceModal
+          cell={cell}
+          onClose={() => setCell(null)}
+          onPlan={() => {
+            setCell(null);
+            setTab(TAB.plan);
+          }}
+        />
+      )}
     </Box>
   );
 }
