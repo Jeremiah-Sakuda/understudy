@@ -168,3 +168,57 @@ export function mergeSampleWithGraph(bundled, fromGraph) {
   };
   return { dataset: merged, provenance };
 }
+
+/** owner/repo from a pull request URL on GitHub, GitLab or Bitbucket; null otherwise. */
+export function repoFromPrUrl(url) {
+  const m = /^https?:\/\/[^/]+\/(.+?)\/(?:-\/)?(?:pull|pulls|pull-requests|merge_requests)\/\d+/i.exec(url ?? '');
+  if (!m) return null;
+  const parts = m[1].replace(/\/(?:projects|repos)\//i, '/').split('/').filter(Boolean);
+  return parts.length >= 2 ? parts.slice(-2).join('/') : null;
+}
+
+/** The Confluence space key in a page URL, or null. */
+export function spaceFromPageUrl(url) {
+  return /\/spaces\/([^/]+)\//i.exec(url ?? '')?.[1] ?? null;
+}
+
+const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/**
+ * FR-9 onboarding: drafts a service map from what the signed-in user can already see, so
+ * live mode doesn't start with a blank JSON box. One service per repository; a Confluence
+ * space joins a service when its pages mention the service by name; incidents use the first
+ * Jira space that looks like an incident or ops space. The admin reviews it before saving.
+ *
+ * @param {{ prs: {url:string}[], pages: {url:string,title:string}[], projects: {key:string,name:string}[] }} input
+ */
+export function suggestServiceMap({ prs = [], pages = [], projects = [] }) {
+  const repos = new Map();
+  for (const pr of prs) {
+    const repo = repoFromPrUrl(pr.url);
+    if (repo) repos.set(repo, (repos.get(repo) ?? 0) + 1);
+  }
+  const incidentProject = projects.find((p) => /incident|ops|on-?call|sre|status/i.test(`${p.key} ${p.name}`)) ?? null;
+  const services = [...repos.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 30)
+    .map(([repo]) => {
+      const id = slug(repo.split('/')[1]);
+      const words = id.split('-').filter((w) => w.length > 2);
+      const spaces = new Set();
+      for (const page of pages) {
+        const space = spaceFromPageUrl(page.url);
+        const title = slug(page.title ?? '');
+        if (space && (title.includes(id) || (words.length > 1 && words.every((w) => title.includes(w))))) spaces.add(space);
+      }
+      return {
+        id,
+        name: id,
+        repos: [repo],
+        incidentJql: incidentProject ? `project = ${incidentProject.key} AND text ~ "${id}"` : null,
+        confluenceSpaces: [...spaces],
+      };
+    });
+  const seen = new Set();
+  return services.filter((s) => (seen.has(s.id) ? false : seen.add(s.id)));
+}

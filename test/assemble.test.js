@@ -82,3 +82,26 @@ test('Jira search results become incidents credited to the assignee', () => {
   assert.equal(incidents[0].url, 'https://acme.atlassian.net/browse/OPS-1');
   assert.deepEqual(people, [{ id: 'acc-1', name: 'Ana', kind: 'atlassian' }]);
 });
+
+test('a service map is drafted from repositories, page titles and an incident space', async () => {
+  const { suggestServiceMap, repoFromPrUrl } = await import('../src/backend/assemble.js');
+  assert.equal(repoFromPrUrl('https://github.com/acme/payments-api/pull/12'), 'acme/payments-api');
+  assert.equal(repoFromPrUrl('https://bitbucket.org/acme/ledger/pull-requests/3'), 'acme/ledger');
+  assert.equal(repoFromPrUrl('https://gitlab.com/acme/team/fraud-rules/-/merge_requests/9'), 'team/fraud-rules');
+  const map = suggestServiceMap({
+    prs: [
+      { url: 'https://github.com/acme/payments-api/pull/1' },
+      { url: 'https://github.com/acme/payments-api/pull/2' },
+      { url: 'https://github.com/acme/ledger/pull/7' },
+    ],
+    pages: [
+      { url: 'https://acme.atlassian.net/wiki/spaces/PAY/pages/1/x', title: 'Payments API runbook' },
+      { url: 'https://acme.atlassian.net/wiki/spaces/FIN/pages/2/y', title: 'Ledger reconciliation' },
+    ],
+    projects: [{ key: 'WEB', name: 'Website' }, { key: 'OPS', name: 'Operations' }],
+  });
+  assert.deepEqual(map.map((s) => s.id), ['payments-api', 'ledger']);
+  assert.deepEqual(map[0].confluenceSpaces, ['PAY']);
+  assert.deepEqual(map[1].confluenceSpaces, ['FIN']);
+  assert.equal(map[0].incidentJql, 'project = OPS AND text ~ "payments-api"');
+});

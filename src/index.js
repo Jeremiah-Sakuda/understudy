@@ -8,12 +8,14 @@ import {
   getSettingsView,
   handleIssueEvent,
   recompute,
+  getIssueHandover,
   refresh,
+  suggestServiceMap,
   updateSettings,
   whatIf,
 } from './backend/service.js';
 import { onConnectionChange, validateConnection } from './backend/connector.js';
-import { absenceAction, coverageAction, handoverAction } from './backend/agent.js';
+import { absenceAction, coverageAction, createAction, handoverAction } from './backend/agent.js';
 
 // ---------------------------------------------------------------- page resolver
 const resolver = new Resolver();
@@ -30,14 +32,20 @@ const safe = (fn) => async (req) => {
 
 resolver.define('getOverview', safe((p, ctx) => getOverview({ accountId: ctx.accountId, refresh: Boolean(p.refresh) })));
 resolver.define('getEvidence', safe((p) => getEvidence(p)));
-resolver.define('whatIf', safe((p) => whatIf(p)));
+resolver.define('whatIf', safe((p, ctx) => whatIf(p, { accountId: ctx.accountId })));
 resolver.define('getPlan', safe((p) => getPlan(p)));
 resolver.define('createHandovers', safe((p) => createHandovers(p)));
 resolver.define('getSettings', safe(() => getSettingsView()));
 resolver.define('updateSettings', safe((p) => updateSettings(p)));
 resolver.define('refresh', safe(() => refresh()));
+resolver.define('suggestServiceMap', safe(() => suggestServiceMap()));
 
 export const handler = resolver.getDefinitions();
+
+// ---------------------------------------------------------------- issue panel resolver
+const panelResolver = new Resolver();
+panelResolver.define('getIssueHandover', safe((p, ctx) => getIssueHandover({ issueId: ctx.extension?.issue?.id ?? p.issueId })));
+export const panelHandler = panelResolver.getDefinitions();
 
 // ---------------------------------------------------------------- triggers
 
@@ -66,3 +74,4 @@ export const connectorChange = onConnectionChange;
 export const agentCoverage = (payload) => coverageAction(payload);
 export const agentAbsence = (payload) => absenceAction(payload);
 export const agentHandover = (payload) => handoverAction(payload);
+export const agentCreate = (payload) => createAction(payload);

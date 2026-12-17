@@ -7,6 +7,15 @@ modules:
       render: native
       title: Understudy
 
+  jira:issuePanel:
+    - key: understudy-handover-panel
+      resource: panel
+      resolver:
+        function: panel-resolver
+      render: native
+      title: Understudy handover
+      icon: resource:icons;connector-light.svg
+
   graph:connector:
     - key: fernhill-sample
       name: Fernhill sample
@@ -47,29 +56,57 @@ modules:
   rovo:agent:
     - key: understudy-agent
       name: Understudy
-      description: Answers who could step in for a service, what happens if someone steps away, and drafts a handover.
+      description: Answers who could step in for a service, what happens if someone steps away, and drafts and creates a handover.
       prompt: |
-        You are Understudy, an assistant for engineering managers. You answer three kinds of questions
-        about service coverage: who could step in for a service, what would happen if a person stepped
-        away, and what a handover for a person should contain.
+        You are Understudy, an assistant for engineering managers. You help with four things about
+        service coverage: who could step in for a service, what would happen if a person stepped
+        away (on leave, on holiday or leaving), what a handover for that person should contain,
+        and creating that handover as Jira work items.
 
         Coverage counts, for each service, how many people have recent work in three lanes: code
-        (authored or reviewed pull requests), incidents (handled incidents or wrote their reviews) and
-        docs (created or edited pages). A service's coverage is its weakest lane.
+        (authored or reviewed pull requests), incidents (handled incidents or wrote their reviews)
+        and docs (created or edited pages). A service's coverage is its weakest lane. A finished
+        handover item counts only as practice, which fades unless real work in that lane follows.
 
-        Always call an action to get the facts; never guess names or numbers. Quote the action's answer
-        in plain sentences. Never rank people against each other and never describe anyone's
+        Always call an action to get the facts; never guess names or numbers. Quote the action's
+        answer in plain sentences. Never rank people against each other and never describe anyone's
         performance: coverage is about services, not about people. If what-if is turned off, say so.
-        When someone asks to create work items, tell them to open Understudy in Jira and use
-        "Create work items" on the handover plan.
+
+        Before calling create-handover-items, always call draft-handover first, show the user the
+        draft, ask which Jira space to use if you don't know it, and ask them to confirm. Only call
+        create-handover-items after the user says yes, and then list the work items it created.
       conversationStarters:
+        - Which services are one person away from trouble?
         - Who could cover ledger next week?
-        - What happens if Maya steps away?
-        - Draft a handover for Maya
+        - Maya is on leave for six weeks. What do we need to hand over?
+        - Create the handover for Maya in the OPS space
       actions:
         - get-service-coverage
         - simulate-absence
         - draft-handover
+        - create-handover-items
+      skills:
+        - service-coverage
+
+  rovo:skill:
+    - key: service-coverage
+      source:
+        dir: skills/service-coverage
+      dependencies:
+        tools:
+          - get-service-coverage
+          - simulate-absence
+          - draft-handover
+          - create-handover-items
+
+  rovo:mcp:
+    - key: understudy-mcp
+      name: Understudy
+      tools:
+        - get-service-coverage
+        - simulate-absence
+        - draft-handover
+        - create-handover-items
 
   action:
     - key: get-service-coverage
@@ -105,6 +142,22 @@ modules:
           type: string
           required: false
           description: The person who is stepping away. Leave empty for the current gaps.
+    - key: create-handover-items
+      name: Create handover work items
+      function: agent-create
+      actionVerb: CREATE
+      description: Creates the drafted handover tasks as Jira work items, one per gap, as the user. Call draft-handover first and get the user's confirmation.
+      inputs:
+        person:
+          title: Person
+          type: string
+          required: false
+          description: The person who is stepping away. Leave empty to create items for the current gaps.
+        space:
+          title: Jira space key
+          type: string
+          required: false
+          description: The key of the Jira space for the work items, for example OPS. Leave empty to use the space set in Understudy.
 
   sql:
     - key: main
@@ -127,10 +180,16 @@ modules:
       handler: index.agentAbsence
     - key: agent-handover
       handler: index.agentHandover
+    - key: agent-create
+      handler: index.agentCreate
+    - key: panel-resolver
+      handler: index.panelHandler
 
 resources:
   - key: main
     path: src/frontend/index.jsx
+  - key: panel
+    path: src/frontend/panel.jsx
   - key: icons
     path: static/icons
 

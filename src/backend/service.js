@@ -11,9 +11,10 @@ import {
 } from '../engine/index.js';
 import { getIngestStatus } from './connector.js';
 import { loadDataset, syncAsUser } from './data.js';
-import { findHandoverByIssue, getSettings, insertHandover, latestSnapshots, saveSettings, saveSnapshot, setHandoverClosed } from './db.js';
-import { configuredQueries } from './graph.js';
-import { createHandoverIssue, getIssueResolution, isJiraAdmin, listProjects } from './jira.js';
+import { addAudit, findHandoverByIssue, getSettings, insertHandover, latestSnapshots, listAudit, saveSettings, saveSnapshot, setHandoverClosed } from './db.js';
+import { configuredQueries, readGraph } from './graph.js';
+import { createHandoverIssue, getIssueResolution, isJiraAdmin, listProjects, lookupUsers } from './jira.js';
+import { suggestServiceMap as draftServiceMap } from './assemble.js';
 
 const STALE_MS = 6 * 3600_000;
 
@@ -27,7 +28,9 @@ export function publicCoverage(coverage) {
     coverage: s.coverage,
     state: coverageState(s.coverage),
     weakestLanes: s.weakestLanes,
-    lanes: Object.fromEntries(LANES.map((l) => [l, { count: s.lanes[l].count, state: coverageState(s.lanes[l].count) }])),
+    lanes: Object.fromEntries(
+      LANES.map((l) => [l, { count: s.lanes[l].count, practiceCount: s.lanes[l].practiceCount ?? 0, state: coverageState(s.lanes[l].count) }]),
+    ),
   }));
 }
 
@@ -59,17 +62,36 @@ export async function recompute() {
 
 // ---------------------------------------------------------------- page data
 
+/**
+ * Re-checks open handover items as the signed-in user. The issue trigger reads as the app,
+ * which can miss items in projects the app user can't browse; this is the backstop.
+ */
+async function reconcileHandovers(dataset) {
+  const open = dataset.handovers.filter((h) => !h.closedAt && h.issueId).slice(0, 20);
+  let changed = 0;
+  for (const h of open) {
+    const res = await getIssueResolution(h.issueId, { asUser: true }).catch(() => null);
+    if (res?.exists && res.done) {
+      await setHandoverClosed(h.id, res.resolvedAt);
+      changed++;
+    }
+  }
+  return changed;
+}
+
 export async function getOverview({ accountId, refresh = false } = {}) {
   let settings = await getSettings();
   let { dataset, provenance, syncedAt } = await loadDataset(settings);
 
-  // Graph reads need a user, so the page refreshes stale caches when someone opens it.
+  // Graph reads need a user. The page paints from the cache first and asks for a refresh
+  // in the background when the cache is stale, so the first open never waits on the graph.
   let sync = null;
   const stale = !syncedAt || Date.now() - Date.parse(syncedAt) > STALE_MS;
-  if (refresh || stale) {
+  if (refresh) {
     sync = await syncAsUser(settings).catch((err) => ({ synced: false, reason: 'error', error: String(err.message ?? err) }));
     if (sync.synced) ({ dataset, provenance, syncedAt } = await loadDataset(settings));
   }
+  if (await reconcileHandovers(dataset).catch(() => 0)) ({ dataset, provenance, syncedAt } = await loadDataset(settings));
 
   const coverage = computeCoverage(dataset);
   const delta = await recordSnapshot(settings.mode, coverage);
@@ -89,6 +111,7 @@ export async function getOverview({ accountId, refresh = false } = {}) {
     delta,
     provenance,
     syncedAt,
+    stale: stale && !sync?.synced,
     sync,
     ingest: settings.mode === 'sample' ? await getIngestStatus() : null,
     whatIfEnabled: settings.whatIfEnabled,
@@ -102,32 +125,46 @@ export async function getOverview({ accountId, refresh = false } = {}) {
       personName: h.personName,
       summary: h.summary,
       closedAt: h.closedAt,
+      practice: Boolean(h.closedAt) && !hasRealWorkSince(dataset, h),
     })),
     projectKey: settings.projectKey,
     mine,
   };
 }
 
+/** True when the handover's person has real (non-handover) work in that lane since the item was created. */
+function hasRealWorkSince(dataset, h) {
+  const since = Date.parse(h.createdAt ?? h.closedAt ?? 0);
+  const items = evidenceFor(dataset, h.serviceId, h.lane, { limit: 500 });
+  return items.some((i) => i.type !== 'handover' && i.people.some((p) => p.personId === h.personId && Date.parse(p.at) >= since));
+}
+
+/**
+ * The work behind one cell. With what-if off, the admin has chosen not to name individuals,
+ * so the evidence shows the work and the roles but not who did it.
+ */
 export async function getEvidence({ serviceId, lane }) {
   if (!LANES.includes(lane)) throw new Error('Unknown lane');
   const settings = await getSettings();
   const { dataset } = await loadDataset(settings);
+  const named = settings.whatIfEnabled;
   const items = evidenceFor(dataset, serviceId, lane, { limit: 40 }).map((item) => ({
     ...item,
-    people: item.people.map((p) => ({ name: personName(dataset, p.personId), roles: p.roles, at: p.at })),
+    people: item.people.map((p) => ({ name: named ? personName(dataset, p.personId) : null, roles: p.roles, at: p.at })),
   }));
-  return { serviceId, lane, laneLabel: LANE_LABELS[lane], items };
+  return { serviceId, lane, laneLabel: LANE_LABELS[lane], items, namesHidden: !named };
 }
 
 async function requireWhatIf(settings) {
   if (!settings.whatIfEnabled) throw new Error('An admin has turned off what-if for this site.');
 }
 
-export async function whatIf({ personId }) {
+export async function whatIf({ personId, reason }, { accountId } = {}) {
   const settings = await getSettings();
   await requireWhatIf(settings);
   const { dataset } = await loadDataset(settings);
   if (!dataset.people.some((p) => p.id === personId)) throw new Error('That person is not in this data.');
+  await addAudit({ accountId, action: 'what-if', subject: `${personName(dataset, personId)}${reason ? ` (${reason})` : ''}` }).catch(() => {});
   const sim = simulateAbsence(dataset, personId);
   const plan = planHandovers(dataset, { absentPersonId: personId });
   return {
@@ -171,7 +208,7 @@ export async function createHandovers({ proposalIds, personId, projectKey }) {
       p.task.detail,
       `Understudy: ${p.candidate.name}. ${p.mentor ? `Mentor: ${p.mentor.name}.` : ''}`.trim(),
       `Why: ${p.serviceName} ${LANE_LABELS[p.lane].toLowerCase()} ${p.after === 0 ? 'would have nobody who could step in' : 'would rest on one person'}.`,
-      'Closing this work item counts as one contribution in that lane, and Understudy updates coverage.',
+      'When this work item is done, Understudy counts it as practice in that lane. Practice fades within weeks unless real work in the lane follows, so the goal is the real exposure, not the ticket.',
     ];
     if (settings.mode === 'sample') lines.push('Sample data: the people named here are fictional members of Fernhill Payments.');
     try {
@@ -193,7 +230,7 @@ export async function createHandovers({ proposalIds, personId, projectKey }) {
         summary,
         createdAt: new Date().toISOString(),
       });
-      created.push({ proposalId: p.id, issueKey: issue.key });
+      created.push({ proposalId: p.id, issueKey: issue.key, summary });
     } catch (err) {
       failed.push({ proposalId: p.id, error: String(err.message ?? err) });
     }
@@ -225,12 +262,56 @@ export async function getSettingsView() {
   const settings = await getSettings();
   const admin = await isJiraAdmin().catch(() => false);
   const projects = await listProjects().catch(() => []);
+  let audit = [];
+  if (admin) {
+    audit = await listAudit(20).catch(() => []);
+    const names = await lookupUsers([...new Set(audit.map((a) => a.accountId).filter(Boolean))]).catch(() => new Map());
+    audit = audit.map((a) => ({ at: a.at, action: a.action, subject: a.subject, by: names.get(a.accountId) ?? 'Someone' }));
+  }
   return {
     settings,
     isAdmin: admin,
     projects,
     queries: configuredQueries().map((q) => q.name),
     ingest: await getIngestStatus(),
+    audit,
+  };
+}
+
+/** Drafts a service map from the repositories and pages the user can see (FR-9 onboarding). */
+export async function suggestServiceMap() {
+  const { results } = await readGraph({ only: ['PR_AUTHORS_ATLASSIAN', 'PR_AUTHORS', 'DOC_CREATORS', 'CONFLUENCE_CONTRIBUTORS'], totalBudgetMs: 12000 });
+  const artifacts = (names) => names.flatMap((n) => (results[n] ?? []).map((r) => r.artifact));
+  const projects = await listProjects().catch(() => []);
+  const map = draftServiceMap({ prs: artifacts(['PR_AUTHORS_ATLASSIAN', 'PR_AUTHORS']), pages: artifacts(['DOC_CREATORS', 'CONFLUENCE_CONTRIBUTORS']), projects });
+  return { serviceMap: map, configured: configuredQueries().length > 0 };
+}
+
+/** jira:issuePanel: what a handover item is for and whether it has counted yet. */
+export async function getIssueHandover({ issueId }) {
+  const handover = issueId ? await findHandoverByIssue(issueId) : null;
+  if (!handover) return { handover: null };
+  const settings = await getSettings();
+  const { dataset } = await loadDataset(settings);
+  const coverage = computeCoverage(dataset);
+  const service = coverage.services.find((s) => s.id === handover.serviceId);
+  const lane = service?.lanes[handover.lane];
+  const h = dataset.handovers.find((x) => x.id === handover.id) ?? handover;
+  const mine = lane?.understudies.find((u) => u.personId === handover.personId) ?? null;
+  return {
+    handover: {
+      issueKey: h.issueKey,
+      serviceName: service?.name ?? handover.serviceId,
+      lane: handover.lane,
+      laneLabel: LANE_LABELS[handover.lane],
+      personName: h.personName,
+      closedAt: h.closedAt ?? null,
+      count: lane?.count ?? 0,
+      counted: Boolean(mine),
+      practice: Boolean(mine?.practice),
+      evidenced: Boolean(h.closedAt) && hasRealWorkSince(dataset, h),
+      mode: settings.mode,
+    },
   };
 }
 

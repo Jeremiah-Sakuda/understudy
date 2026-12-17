@@ -110,10 +110,14 @@ async function syncLive(settings) {
     pages: fromGraph.pages,
     incidents: fromJira.incidents.length ? fromJira.incidents : fromGraph.incidents,
   };
+  // A graph query that ran out of time or pages leaves the data partial: say so on the page
+  // rather than quietly showing lower coverage.
+  const incomplete = reports.filter((r) => !r.complete).map((r) => r.name);
   const provenance = {
     code: dataset.pullRequests.length ? 'graph' : 'none',
     docs: dataset.pages.length ? 'graph' : 'none',
     incidents: fromJira.incidents.length ? 'jira' : dataset.incidents.length ? 'graph' : 'none',
+    incomplete,
   };
   const syncedAt = await saveCachedDataset(LIVE, { dataset, provenance, reports });
   return { synced: true, syncedAt, reports, provenance };

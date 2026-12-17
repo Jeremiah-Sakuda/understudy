@@ -42,6 +42,17 @@ const MIGRATIONS = [
       body LONGTEXT NOT NULL
     )`,
   ],
+  [
+    'v005_audit',
+    `CREATE TABLE IF NOT EXISTS audit (
+      id BIGINT AUTO_INCREMENT PRIMARY KEY,
+      at VARCHAR(32) NOT NULL,
+      account_id VARCHAR(128),
+      action VARCHAR(32) NOT NULL,
+      subject VARCHAR(255),
+      INDEX idx_audit_at (at)
+    )`,
+  ],
 ];
 
 let migrated = null;
@@ -150,4 +161,16 @@ export async function saveCachedDataset(name, body) {
     name, syncedAt, JSON.stringify(body),
   );
   return syncedAt;
+}
+
+// ---------------------------------------------------------------- audit (privacy)
+/** Who ran a what-if about whom, so admins can see how the feature is used. Keeps 500 rows. */
+export async function addAudit({ accountId, action, subject }) {
+  await query('INSERT INTO audit (at, account_id, action, subject) VALUES (?, ?, ?, ?)', new Date().toISOString(), accountId ?? null, action, subject ?? null);
+  await query('DELETE FROM audit WHERE id < (SELECT min_id FROM (SELECT id AS min_id FROM audit ORDER BY id DESC LIMIT 1 OFFSET 499) t)');
+}
+
+export async function listAudit(limit = 20) {
+  const rows = await query('SELECT at, account_id, action, subject FROM audit ORDER BY id DESC LIMIT ?', limit);
+  return rows.map((r) => ({ at: r.at, accountId: r.account_id, action: r.action, subject: r.subject }));
 }

@@ -61,10 +61,14 @@ export async function createHandoverIssue({ projectKey, summary, lines, labels, 
   return { id: String(body.id), key: body.key };
 }
 
-/** As the app: used from the issue-event trigger, which has no user. */
-export async function getIssueResolution(issueId) {
-  const res = await api.asApp().requestJira(route`/rest/api/3/issue/${issueId}?fields=status,resolutiondate`);
-  if (res.status === 404) return { exists: false };
+/**
+ * As the app from the issue-event trigger (no user there), or as the user when the page
+ * re-checks open items, which also covers projects the app user cannot browse.
+ */
+export async function getIssueResolution(issueId, { asUser = false } = {}) {
+  const requester = asUser ? api.asUser() : api.asApp();
+  const res = await requester.requestJira(route`/rest/api/3/issue/${issueId}?fields=status,resolutiondate`);
+  if (res.status === 404 || res.status === 403) return { exists: false };
   const body = await ok(res, 'Read work item');
   const f = body.fields ?? {};
   const done = f.status?.statusCategory?.key === 'done';

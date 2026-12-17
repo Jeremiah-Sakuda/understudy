@@ -23,7 +23,7 @@ export function evidenceFor(dataset, serviceId, lane, { now = Date.now(), exclud
       item.latestT = c.t;
       item.latestAt = c.at;
     }
-    item.people.push({ personId: c.personId, roles: c.kinds.map(kindLabel), at: c.at });
+    item.people.push({ personId: c.personId, roles: c.practice ? ['Handover done (practice)'] : c.kinds.map(kindLabel), at: c.at });
   }
 
   return [...byArtifact.values()]
