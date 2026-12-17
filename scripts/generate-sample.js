@@ -247,7 +247,7 @@ const incidents = INCIDENTS.slice()
       serviceId,
       title,
       severity,
-      url: `https://status.fernhill.example/incidents/${key}`,
+      url: `https://status.fernhill.example/${serviceId}/incidents/${key}`,
       assignee: P(assignee),
       openedAt: iso(daysAgo),
       resolver: P(resolver),

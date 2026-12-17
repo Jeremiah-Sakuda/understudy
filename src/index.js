@@ -1,0 +1,68 @@
+import Resolver from '@forge/resolver';
+import { ensureSchema } from './backend/db.js';
+import {
+  createHandovers,
+  getEvidence,
+  getOverview,
+  getPlan,
+  getSettingsView,
+  handleIssueEvent,
+  recompute,
+  refresh,
+  updateSettings,
+  whatIf,
+} from './backend/service.js';
+import { onConnectionChange, validateConnection } from './backend/connector.js';
+import { absenceAction, coverageAction, handoverAction } from './backend/agent.js';
+
+// ---------------------------------------------------------------- page resolver
+const resolver = new Resolver();
+
+/** Errors go back as { error } so the page can show them in its own words. */
+const safe = (fn) => async (req) => {
+  try {
+    return await fn(req.payload ?? {}, req.context ?? {});
+  } catch (err) {
+    console.error(err);
+    return { error: String(err?.message ?? err) };
+  }
+};
+
+resolver.define('getOverview', safe((p, ctx) => getOverview({ accountId: ctx.accountId, refresh: Boolean(p.refresh) })));
+resolver.define('getEvidence', safe((p) => getEvidence(p)));
+resolver.define('whatIf', safe((p) => whatIf(p)));
+resolver.define('getPlan', safe((p) => getPlan(p)));
+resolver.define('createHandovers', safe((p) => createHandovers(p)));
+resolver.define('getSettings', safe(() => getSettingsView()));
+resolver.define('updateSettings', safe((p) => updateSettings(p)));
+resolver.define('refresh', safe(() => refresh()));
+
+export const handler = resolver.getDefinitions();
+
+// ---------------------------------------------------------------- triggers
+
+/** scheduledTrigger, daily (FR-5). */
+export async function nightly() {
+  const delta = await recompute();
+  console.log('Nightly recompute', JSON.stringify(delta));
+}
+
+/** avi:jira:updated:issue and avi:jira:deleted:issue (FR-5). */
+export async function onIssueEvent(event) {
+  const result = await handleIssueEvent(event);
+  if (result.handled) console.log('Handover item event', event?.issue?.key, JSON.stringify(result));
+}
+
+/** avi:forge:installed:app and avi:forge:upgraded:app: create tables up front. */
+export async function onLifecycle() {
+  await ensureSchema();
+}
+
+// ---------------------------------------------------------------- graph:connector (FR-6)
+export const connectorValidate = validateConnection;
+export const connectorChange = onConnectionChange;
+
+// ---------------------------------------------------------------- Rovo actions (FR-10)
+export const agentCoverage = (payload) => coverageAction(payload);
+export const agentAbsence = (payload) => absenceAction(payload);
+export const agentHandover = (payload) => handoverAction(payload);

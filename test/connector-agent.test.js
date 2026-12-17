@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fernhill from '../src/sample/fernhill.data.js';
+import { buildObjectBatches, buildUsers } from '../src/backend/connector.js';
+import { describeAbsence, describeHandover, describeServiceCoverage, findPerson } from '../src/backend/agent.js';
+
+const NOW = Date.parse(fernhill.asOf);
+
+test('connector batches respect the 100-object limit and carry each PR with its repository', () => {
+  const batches = buildObjectBatches(fernhill, 1);
+  const all = batches.flat();
+  for (const b of batches) assert.ok(b.length >= 1 && b.length <= 100, `batch of ${b.length}`);
+  for (const b of batches) {
+    const repoIds = new Set(b.filter((o) => o['atlassian:repository']).map((o) => o.id));
+    for (const pr of b.filter((o) => o['atlassian:pull-request'])) {
+      assert.ok(repoIds.has(pr.containerKey.value.entityId), `${pr.id} travels with its repository`);
+    }
+  }
+  const prs = all.filter((o) => o['atlassian:pull-request']);
+  const docs = all.filter((o) => o['atlassian:document']);
+  const items = all.filter((o) => o['atlassian:work-item']);
+  assert.equal(prs.length, 320);
+  assert.equal(docs.length, 30);
+  assert.equal(items.length, 45);
+  assert.equal(all.filter((o) => o['atlassian:software-service']).length, 5);
+});
+
+test('every object has the fields the connector API requires', () => {
+  for (const o of buildObjectBatches(fernhill, 1).flat()) {
+    for (const k of ['schemaVersion', 'id', 'updateSequenceNumber', 'displayName', 'url', 'createdAt', 'lastUpdatedAt', 'permissions']) {
+      assert.ok(o[k] !== undefined && o[k] !== null, `${o.id} missing ${k}`);
+    }
+    const pr = o['atlassian:pull-request'];
+    if (pr) {
+      assert.ok(pr.displayId && pr.status && pr.sourceBranch && pr.destinationBranch && Array.isArray(pr.reviewers));
+      assert.ok(pr.reviewers.length <= 10);
+    }
+    const wi = o['atlassian:work-item'];
+    if (wi) assert.ok(o.description && wi.status && wi.subtype === 'incident');
+  }
+  for (const u of buildUsers(fernhill)) {
+    assert.ok(u.externalId && u.emails.length === 1 && u.emails[0].value.endsWith('@fernhill.example'));
+  }
+});
+
+test('the agent answers the demo questions from the same engine', () => {
+  assert.equal(findPerson(fernhill, 'maya')?.id, 'fh-maya');
+  const ledger = describeServiceCoverage(fernhill, 'ledger', { now: NOW });
+  assert.match(ledger, /ledger has a coverage of 1/);
+  assert.match(ledger, /Code: 1 person could step in \(Maya Lindqvist\)/);
+  assert.doesNotMatch(ledger, /\d\.\d/, 'no weights in agent answers');
+
+  const absence = describeAbsence(fernhill, 'Maya', { now: NOW });
+  assert.match(absence, /payments-api incidents would go from 1 to 0/);
+  assert.match(absence, /Payments API runbook/);
+
+  const draft = describeHandover(fernhill, 'Maya Lindqvist', { now: NOW });
+  assert.match(draft, /^Handover draft for Maya Lindqvist:/);
+  assert.equal((draft.match(/^\d\. /gm) ?? []).length, 4);
+});
+
+test('unknown names get a plain answer, not an error', () => {
+  assert.match(describeServiceCoverage(fernhill, 'billing', { now: NOW }), /could not find a service called "billing"/);
+  assert.match(describeAbsence(fernhill, 'Zed', { now: NOW }), /could not find "Zed"/);
+});

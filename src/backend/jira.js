@@ -1,0 +1,109 @@
+import api, { route } from '@forge/api';
+
+async function ok(res, what) {
+  if (res.ok) return res.status === 204 ? null : res.json();
+  const text = await res.text().catch(() => '');
+  throw new Error(`${what} failed (${res.status}): ${text.slice(0, 300)}`);
+}
+
+export async function isJiraAdmin() {
+  const res = await api.asUser().requestJira(route`/rest/api/3/mypermissions?permissions=ADMINISTER`);
+  const body = await ok(res, 'Permission check');
+  return Boolean(body?.permissions?.ADMINISTER?.havePermission);
+}
+
+export async function listProjects() {
+  const res = await api.asUser().requestJira(route`/rest/api/3/project/search?maxResults=100&orderBy=name&action=create`);
+  const body = await ok(res, 'Project list');
+  return (body.values ?? []).map((p) => ({ key: p.key, name: p.name }));
+}
+
+async function issueTypeFor(projectKey) {
+  const res = await api.asUser().requestJira(route`/rest/api/3/issue/createmeta/${projectKey}/issuetypes?maxResults=50`);
+  const body = await ok(res, 'Issue types');
+  const types = (body.issueTypes ?? body.values ?? []).filter((t) => !t.subtask);
+  return types.find((t) => t.name === 'Task') ?? types[0] ?? null;
+}
+
+const paragraph = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+
+/** Creates one handover work item as the current user. */
+export async function createHandoverIssue({ projectKey, summary, lines, labels, assigneeAccountId }) {
+  const type = await issueTypeFor(projectKey);
+  if (!type) throw new Error(`Project ${projectKey} has no issue type that can hold a handover.`);
+  const fields = {
+    project: { key: projectKey },
+    issuetype: { id: type.id },
+    summary: summary.slice(0, 250),
+    labels,
+    description: { type: 'doc', version: 1, content: lines.map(paragraph) },
+  };
+  if (assigneeAccountId) fields.assignee = { accountId: assigneeAccountId };
+  const res = await api.asUser().requestJira(route`/rest/api/3/issue`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields }),
+  });
+  let body;
+  try {
+    body = await ok(res, 'Create work item');
+  } catch (err) {
+    // Fictional or unassignable people: retry without an assignee rather than fail the plan.
+    if (!assigneeAccountId) throw err;
+    delete fields.assignee;
+    const retry = await api.asUser().requestJira(route`/rest/api/3/issue`, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fields }),
+    });
+    body = await ok(retry, 'Create work item');
+  }
+  return { id: String(body.id), key: body.key };
+}
+
+/** As the app: used from the issue-event trigger, which has no user. */
+export async function getIssueResolution(issueId) {
+  const res = await api.asApp().requestJira(route`/rest/api/3/issue/${issueId}?fields=status,resolutiondate`);
+  if (res.status === 404) return { exists: false };
+  const body = await ok(res, 'Read work item');
+  const f = body.fields ?? {};
+  const done = f.status?.statusCategory?.key === 'done';
+  return { exists: true, done, resolvedAt: done ? new Date(f.resolutiondate ?? Date.now()).toISOString() : null };
+}
+
+/** Live mode incidents: one JQL per service, as the current user. */
+export async function searchIncidents(jql, { maxIssues = 300 } = {}) {
+  const issues = [];
+  let nextPageToken;
+  while (issues.length < maxIssues) {
+    const res = await api.asUser().requestJira(route`/rest/api/3/search/jql`, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jql,
+        fields: ['summary', 'assignee', 'created', 'resolutiondate', 'status'],
+        maxResults: 100,
+        ...(nextPageToken ? { nextPageToken } : {}),
+      }),
+    });
+    const body = await ok(res, 'Incident search');
+    issues.push(...(body.issues ?? []));
+    if (!body.nextPageToken || body.isLast) break;
+    nextPageToken = body.nextPageToken;
+  }
+  return issues;
+}
+
+export async function lookupUsers(accountIds) {
+  const out = new Map();
+  for (let i = 0; i < accountIds.length; i += 50) {
+    // route encodes interpolated strings, but takes a URLSearchParams as a whole query string.
+    const params = new URLSearchParams({ maxResults: '50' });
+    for (const id of accountIds.slice(i, i + 50)) params.append('accountId', id);
+    const res = await api.asUser().requestJira(route`/rest/api/3/user/bulk?${params}`);
+    if (!res.ok) continue;
+    const body = await res.json();
+    for (const u of body.values ?? []) out.set(u.accountId, u.displayName);
+  }
+  return out;
+}
