@@ -46,6 +46,14 @@ try {
     console.log(`UI Kit imports present (checked against types): ${names.length}`);
   }
   console.log('Backend and UI bundle cleanly.');
+
+  // The same validator forge lint and forge deploy use (scope names are not checked offline).
+  const { validate } = require('@forge/manifest');
+  const result = await validate(false);
+  if (!result.success) {
+    throw new Error(`manifest.yml is invalid:\n${(result.errors ?? []).map((e) => `  - ${e.message}`).join('\n')}`);
+  }
+  console.log('manifest.yml passes the Forge schema.');
 } finally {
   rmSync(out, { recursive: true, force: true });
 }
