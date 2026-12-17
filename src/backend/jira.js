@@ -131,3 +131,40 @@ export async function lookupUsers(accountIds) {
   }
   return out;
 }
+
+const adf = (lines) => ({ type: 'doc', version: 1, content: lines.map(paragraph) });
+
+/** As the app (nightly, no user): the one "coverage watch" work item that collects alerts. */
+export async function createWatchIssue(projectKey) {
+  const type = await issueTypeFor(projectKey).catch(() => null);
+  const create = async (typeId) =>
+    api.asApp().requestJira(route`/rest/api/3/issue`, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fields: {
+          project: { key: projectKey },
+          ...(typeId ? { issuetype: { id: typeId } } : { issuetype: { name: 'Task' } }),
+          summary: 'Understudy coverage watch',
+          labels: ['understudy', 'understudy-watch'],
+          description: adf([
+            'Understudy adds a comment here when a service lane drops to one person or nobody who could step in.',
+            'Watch this work item to get those alerts. Open Understudy in Jira to plan a handover.',
+          ]),
+        },
+      }),
+    });
+  const body = await ok(await create(type?.id), 'Create coverage watch');
+  return body.key;
+}
+
+export async function addComment(issueKey, lines) {
+  const res = await api.asApp().requestJira(route`/rest/api/3/issue/${issueKey}/comment`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ body: adf(lines) }),
+  });
+  if (res.status === 404) return false;
+  await ok(res, 'Add comment');
+  return true;
+}

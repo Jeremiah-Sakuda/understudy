@@ -89,3 +89,20 @@ test('agent: several people at once, draft codes, and reviewer suggestions', asy
   assert.match(r, /Ask Maya Lindqvist to review/);
   assert.match(r, /as a second reviewer to grow coverage/);
 });
+
+test('coverage alerts name only drops to one person or nobody', async () => {
+  const { alertLines } = await import('../src/backend/service.js');
+  const services = [{ id: 'ledger', name: 'ledger' }, { id: 'payments-api', name: 'payments-api' }];
+  assert.deepEqual(alertLines([{ serviceId: 'ledger', lane: 'code', from: 3, to: 2 }], services), []);
+  assert.deepEqual(alertLines([{ serviceId: 'ledger', lane: 'code', from: 1, to: 2 }], services), []);
+  const lines = alertLines(
+    [
+      { serviceId: 'ledger', lane: 'code', from: 2, to: 1 },
+      { serviceId: 'payments-api', lane: 'incidents', from: 1, to: 0 },
+    ],
+    services,
+  );
+  assert.equal(lines[0], 'Coverage dropped on 2 lanes:');
+  assert.equal(lines[1], 'ledger: only one person now knows the code (was 2 people).');
+  assert.equal(lines[2], 'payments-api: nobody left who could take an incident (was one person).');
+});

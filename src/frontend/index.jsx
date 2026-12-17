@@ -98,6 +98,22 @@ const byRisk = (a, b) =>
   LANES.reduce((n, l) => n + a.lanes[l].count, 0) - LANES.reduce((n, l) => n + b.lanes[l].count, 0) ||
   a.name.localeCompare(b.name);
 
+const SEVERITY = { incidents: 0, code: 1, docs: 2 };
+const RISK_TEXT = {
+  incidents: ['nobody could take an incident', 'only one person could take an incident'],
+  code: ['nobody knows the code', 'only one person knows the code'],
+  docs: ['nobody keeps the docs current', 'only one person keeps the docs current'],
+};
+
+/** The worst lanes in words: "payments-api: only one person could take an incident". */
+function topRisks(services, limit = 4) {
+  return services
+    .flatMap((s) => LANES.filter((l) => s.lanes[l].count <= 1).map((l) => ({ s, l, n: s.lanes[l].count })))
+    .sort((a, b) => a.n - b.n || SEVERITY[a.l] - SEVERITY[b.l] || a.s.name.localeCompare(b.s.name))
+    .slice(0, limit)
+    .map(({ s, l, n }) => `${s.name}: ${RISK_TEXT[l][n]}`);
+}
+
 function Headline({ services }) {
   const cells = services.flatMap((s) => LANES.map((l) => s.lanes[l].count));
   const none = cells.filter((n) => n === 0).length;
@@ -112,11 +128,18 @@ function Headline({ services }) {
   }
   return (
     <SectionMessage appearance={none ? 'warning' : 'information'} title={`${plural(atRisk, 'service rests', 'services rest')} on one person or nobody`}>
-      <Text>
-        {none ? `${plural(none, 'lane has', 'lanes have')} nobody who could step in. ` : ''}
-        {single ? `${plural(single, 'lane rests', 'lanes rest')} on one person. ` : ''}
-        The riskiest services are at the top. Select a count to see the work behind it.
-      </Text>
+      <Stack space="space.100">
+        <Text>
+          {none ? `${plural(none, 'lane has', 'lanes have')} nobody who could step in. ` : ''}
+          {single ? `${plural(single, 'lane rests', 'lanes rest')} on one person. ` : ''}
+          The riskiest are at the top. Select a count to see the work behind it.
+        </Text>
+        <Stack space="space.050">
+          {topRisks(services).map((line) => (
+            <Text key={line}>• {line}</Text>
+          ))}
+        </Stack>
+      </Stack>
     </SectionMessage>
   );
 }
@@ -330,13 +353,20 @@ function WhatIf({ overview, selected, absence, onSelect, onAbsence, result, load
     );
   }
   const options = overview.people.map((p) => ({ label: p.role ? `${p.name}, ${p.role}` : p.name, value: p.id }));
-  const value = options.find((o) => o.value === selected) ?? null;
+  const value = options.filter((o) => (selected ?? []).includes(o.value));
   return (
     <Stack space="space.300">
       <Inline space="space.200" shouldWrap>
         <Stack space="space.100">
           <Label labelFor="whatif-person">Who will be away?</Label>
-          <Select inputId="whatif-person" options={options} value={value} placeholder="Choose a person" onChange={(o) => onSelect(o?.value ?? null)} />
+          <Select
+            inputId="whatif-person"
+            isMulti
+            options={options}
+            value={value}
+            placeholder="Choose one or more people"
+            onChange={(o) => onSelect((o ?? []).map((x) => x.value))}
+          />
         </Stack>
         <Stack space="space.100">
           <Label labelFor="whatif-reason">Why (optional)</Label>
@@ -370,6 +400,8 @@ function WhatIf({ overview, selected, absence, onSelect, onAbsence, result, load
 }
 
 function WhatIfResult({ result, onPlan }) {
+  const several = Array.isArray(result.personId) && result.personId.length > 1;
+  const short = several ? 'they are' : `${result.personName.split(' ')[0]} is`;
   const gapRows = result.gaps.map((g) => ({
     key: `${g.serviceId}-${g.lane}`,
     cells: [
@@ -382,10 +414,10 @@ function WhatIfResult({ result, onPlan }) {
   return (
     <Stack space="space.300">
       <Heading size="medium">
-        While {result.personName} is away{result.absence ? ` (${result.absence})` : ''}
+        While {result.personName} {several ? 'are' : 'is'} away{result.absence ? ` (${result.absence})` : ''}
       </Heading>
       {!result.gaps.length ? (
-        <Text>No lane falls to one person or nobody. {result.personName}'s work is already shared.</Text>
+        <Text>No lane falls to one person or nobody. This work is already shared.</Text>
       ) : (
         <>
           <Text>
@@ -397,7 +429,7 @@ function WhatIfResult({ result, onPlan }) {
                 { key: 'service', content: 'Service' },
                 { key: 'lane', content: 'Lane' },
                 { key: 'now', content: 'Today' },
-                { key: 'after', content: `While ${result.personName.split(' ')[0]} is away` },
+                { key: 'after', content: `While ${short} away` },
               ],
             }}
             rows={gapRows}
@@ -406,7 +438,7 @@ function WhatIfResult({ result, onPlan }) {
       )}
       {result.soleEditorPages.length > 0 && (
         <Stack space="space.100">
-          <Heading size="small">Pages only {result.personName.split(' ')[0]} has edited</Heading>
+          <Heading size="small">Pages only {several ? 'they have' : `${result.personName.split(' ')[0]} has`} edited</Heading>
           {result.soleEditorPages.map((p) => (
             <Text key={p.id}>{p.url ? <Link href={p.url} openNewTab>{p.title}</Link> : p.title}</Text>
           ))}
@@ -534,6 +566,16 @@ function HandoverPlan({ overview, personId: absentId, personName, absence, proje
     ],
   }));
   const open = (plan ?? []).filter((p) => p.candidate && !p.pendingIssueKey);
+  const brief = plan?.length
+    ? [
+        personId ? `Handover while ${personName} ${Array.isArray(personId) && personId.length > 1 ? 'are' : 'is'} away` : 'Coverage gaps to close',
+        '',
+        ...plan.map(
+          (p) =>
+            `- ${p.serviceName} ${laneName(p.lane)}: ${p.task.title}. ${p.candidate ? p.candidate.name : 'No one yet'}${p.mentor ? `, with ${p.mentor.name}` : ''}.${p.pendingIssueKey ? ` In progress as ${p.pendingIssueKey}.` : ''}`,
+        ),
+      ].join('\n')
+    : '';
   const closes = open.filter((p) => p.projected > p.after).length;
 
   return (
@@ -586,6 +628,10 @@ function HandoverPlan({ overview, personId: absentId, personName, absence, proje
               Doing all {open.length}: {closes === open.length ? 'every gap gains a person.' : `${plural(closes, 'gap gains', 'gaps gain')} a person now; ${plural(open.length - closes, 'needs', 'need')} more than one task or some real work in the lane.`}
             </Text>
           )}
+          <Stack space="space.100">
+            <Label labelFor="plan-brief">Handover brief to paste into a page, chat or email</Label>
+            <TextArea id="plan-brief" isReadOnly isMonospaced minimumRows={Math.min(10, (plan?.length ?? 0) + 3)} value={brief} />
+          </Stack>
           <Stack space="space.100">
             <Label labelFor="plan-project">Jira space for the work items</Label>
             <Select
@@ -830,8 +876,8 @@ function Settings({ onChanged }) {
           onChange={() => save({ whatIfEnabled: !settings.whatIfEnabled })}
         />
         <Text>
-          The map shows counts, never a ranking of people. Absence planning names one person at a time, and each run is logged below
-          for admins. Turn it off to hide it, and the names in the evidence, for everyone on this site.
+          The map shows counts, never a ranking of people. Each absence plan is logged below for admins. Turn absence planning off to
+          hide it, and the names in the evidence, for everyone on this site.
         </Text>
         {isAdmin && (
           <Stack space="space.050">
@@ -847,6 +893,24 @@ function Settings({ onChanged }) {
             )}
           </Stack>
         )}
+      </Stack>
+
+      <Stack space="space.100">
+        <Heading size="small">Alerts</Heading>
+        <Toggle
+          id="alerts-toggle"
+          label="Comment in Jira when a lane drops to one person or nobody"
+          isChecked={settings.alertsEnabled !== false}
+          isDisabled={!isAdmin || saving}
+          onChange={() => save({ alertsEnabled: settings.alertsEnabled === false })}
+        />
+        <Text>
+          Each night Understudy checks for drops and comments on one "Understudy coverage watch" work item in the default space. Watch
+          that item to get the alerts by email.
+          {settings.watchIssueKey ? ' ' : ''}
+        </Text>
+        {settings.watchIssueKey && <Inline>{issueLink(settings.watchIssueKey)}</Inline>}
+        {!settings.projectKey && <Text size="small">Choose a default Jira space above to turn alerts on.</Text>}
       </Stack>
 
       <Stack space="space.100">
@@ -938,9 +1002,10 @@ function App() {
     }
   }, []);
 
-  const runWhatIf = async (personId, abs = absence) => {
-    setPerson(personId);
-    if (!personId) return setWhatIf({ result: null, loading: false, error: null });
+  const runWhatIf = async (ids, abs = absence) => {
+    const personId = [].concat(ids ?? []).filter(Boolean);
+    setPerson(personId.length ? personId : null);
+    if (!personId.length) return setWhatIf({ result: null, loading: false, error: null });
     setWhatIf({ result: null, loading: true, error: null });
     try {
       const payload = { personId, reason: abs.reason ?? undefined, from: abs.from ?? undefined, to: abs.to ?? undefined };
@@ -981,11 +1046,14 @@ function App() {
     const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
     const demo = { reason: 'Parental leave', from: day(21), to: day(63) };
     setAbsenceState(demo);
-    runWhatIf(DEMO_PERSON, demo);
+    runWhatIf([DEMO_PERSON], demo);
     setTab(TAB.whatIf);
   };
 
-  const personName = useMemo(() => overview?.people.find((p) => p.id === person)?.name ?? null, [overview, person]);
+  const personName = useMemo(() => {
+    const names = (person ?? []).map((id) => overview?.people.find((p) => p.id === id)?.name).filter(Boolean);
+    return names.length <= 1 ? names[0] ?? null : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+  }, [overview, person]);
 
   if (!overview) {
     return error ? (

@@ -10,7 +10,8 @@
     "report": "node --no-warnings scripts/report.js",
     "check": "node --no-warnings scripts/check.js",
     "queries": "node --no-warnings scripts/print-queries.js",
-    "calibrate": "node --no-warnings scripts/calibrate.js"
+    "calibrate": "node --no-warnings scripts/calibrate.js",
+    "backtest": "node --no-warnings scripts/backtest.js"
   },
   "dependencies": {
     "@forge/api": "^8.6.1",

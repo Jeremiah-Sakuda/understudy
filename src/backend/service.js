@@ -28,7 +28,7 @@ import {
   snapshotAtOrBefore,
 } from './db.js';
 import { configuredQueries, readGraph } from './graph.js';
-import { createHandoverIssue, getIssueResolution, isJiraAdmin, listProjects, lookupUsers } from './jira.js';
+import { addComment, createHandoverIssue, createWatchIssue, getIssueResolution, isJiraAdmin, listProjects, lookupUsers } from './jira.js';
 import { suggestServiceMap as draftServiceMap } from './assemble.js';
 
 const STALE_MS = 6 * 3600_000;
@@ -402,12 +402,13 @@ export async function getIssueHandover({ issueId }) {
 export async function updateSettings(patch) {
   const allowed = {};
   if ('projectKey' in patch) allowed.projectKey = patch.projectKey || null;
-  const adminKeys = ['mode', 'whatIfEnabled', 'serviceMap'];
+  const adminKeys = ['mode', 'whatIfEnabled', 'serviceMap', 'alertsEnabled'];
   if (adminKeys.some((k) => k in patch)) {
     if (!(await isJiraAdmin())) throw new Error('Only a Jira admin can change this setting.');
     if ('mode' in patch) allowed.mode = patch.mode === 'live' ? 'live' : 'sample';
     if ('whatIfEnabled' in patch) allowed.whatIfEnabled = Boolean(patch.whatIfEnabled);
     if ('serviceMap' in patch) allowed.serviceMap = validateServiceMap(patch.serviceMap);
+    if ('alertsEnabled' in patch) allowed.alertsEnabled = Boolean(patch.alertsEnabled);
   }
   const settings = await saveSettings(allowed);
   await recompute();
@@ -489,4 +490,37 @@ export async function reportPersonalData(report) {
     }
   }
   return { reported: accounts.length, closed, updated };
+}
+
+/** The lines of a coverage alert, or [] when nothing dropped to one person or nobody. */
+export function alertLines(changes, services) {
+  const name = (id) => services.find((s) => s.id === id)?.name ?? id;
+  const count = (n) => (n === 0 ? 'nobody' : n === 1 ? 'one person' : `${n} people`);
+  const what = { code: 'knows the code', incidents: 'could take an incident', docs: 'has kept the docs up to date' };
+  const drops = changes.filter((c) => c.to < c.from && c.to <= 1);
+  if (!drops.length) return [];
+  return [
+    `Coverage dropped on ${drops.length === 1 ? 'one lane' : `${drops.length} lanes`}:`,
+    ...drops.map((c) => `${name(c.serviceId)}: ${count(c.to)} ${c.to === 1 ? 'now' : 'left who'} ${what[c.lane]} (was ${count(c.from)}).`.replace('one person now', 'only one person now')),
+    'This usually means recent work moved elsewhere or practice credit faded. Open Understudy to plan a handover.',
+  ];
+}
+
+/**
+ * Nightly: when a lane drops to one person or nobody, comment on the coverage watch work item
+ * (created on first use in the default space). Managers watch that item to get the alert.
+ */
+export async function postCoverageAlerts(delta) {
+  const settings = await getSettings();
+  if (!settings.alertsEnabled || !settings.projectKey || !delta?.changes?.length) return { posted: false };
+  const { dataset } = await loadDataset(settings);
+  const lines = alertLines(delta.changes, dataset.services);
+  if (!lines.length) return { posted: false };
+  let key = settings.watchIssueKey;
+  if (!key || !(await addComment(key, lines))) {
+    key = await createWatchIssue(settings.projectKey);
+    await saveSettings({ watchIssueKey: key });
+    await addComment(key, lines);
+  }
+  return { posted: true, issueKey: key, lines };
 }
