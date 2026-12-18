@@ -90,7 +90,8 @@ export const GRAPH_QUERIES = {
     fields: DOCUMENT_FIELDS,
     emit: {
       DOC_CREATORS: (d) => [d.author],
-      DOC_EDITORS: (d) => [d.lastEditor, ...(d.collaborators ?? [])],
+      DOC_EDITORS: (d) => [d.lastEditor],
+      DOC_COLLABORATORS: (d) => d.collaborators ?? [],
     },
   },
   CONFLUENCE_CONTRIBUTORS: {
@@ -212,12 +213,13 @@ export const isRateLimited = (errors) =>
  * Runs one saved query to the end (or until the budget runs out) and returns its rows by
  * result key, plus what happened, for the data-sources panel.
  */
-export async function runSavedQuery(q, { budgetMs = 8000, maxPages = 40 } = {}) {
+export async function runSavedQuery(q, { budgetMs = 8000, maxPages = 40, resume = null } = {}) {
   const started = Date.now();
-  const byKey = Object.fromEntries(resultKeys(q.name, q).map((k) => [k, []]));
-  const report = { name: q.name, pages: 0, rows: 0, complete: false, error: null };
+  const byKey = Object.fromEntries(resultKeys(q.name, q).map((k) => [k, [...(resume?.byKey?.[k] ?? [])]]));
+  const report = { name: q.name, pages: 0, rows: 0, complete: false, error: null, resumed: Boolean(resume?.after) };
   const query = customQueryFor(q.fields);
-  let after = null;
+  // A read that stopped early carries on from its cursor, with the rows it already had.
+  let after = resume?.after ?? null;
   let retries = 0;
   try {
     while (report.pages < maxPages && Date.now() - started < budgetMs) {
@@ -253,29 +255,36 @@ export async function runSavedQuery(q, { budgetMs = 8000, maxPages = 40 } = {}) 
     report.error = String(err?.message ?? err);
   }
   report.rows = Object.values(byKey).reduce((n, r) => n + r.length, 0);
-  return { byKey, report };
+  // Where to pick up next time: only when the read stopped for time, not on an error.
+  const progress = !report.complete && !report.error && after ? { after, byKey } : null;
+  return { byKey, report, progress };
 }
 
 /**
  * Runs every configured query (as the current user) and returns their rows by query name.
  * Total time is capped so a resolver call stays within Forge's limit.
  */
-export async function readGraph({ only, totalBudgetMs = 20000 } = {}) {
-  const queries = configuredQueries().filter((q) => !only || resultKeys(q.name, q).some((k) => only.includes(k)));
+export async function readGraph({ only, totalBudgetMs = 20000, progress = {} } = {}) {
+  const all = configuredQueries().filter((q) => !only || resultKeys(q.name, q).some((k) => only.includes(k)));
+  // Queries that were skipped or cut short last time go first, so no lane starves.
+  const queries = [...all.filter((q) => progress[q.name]), ...all.filter((q) => !progress[q.name])];
   const started = Date.now();
   const results = {};
   const reports = [];
+  const nextProgress = {};
   for (const q of queries) {
     const left = totalBudgetMs - (Date.now() - started);
     if (left < 1500) {
-      reports.push({ name: q.name, skipped: true, error: 'Out of time; will continue on the next refresh' });
+      reports.push({ name: q.name, skipped: true, error: 'Out of time; read first next time' });
+      nextProgress[q.name] = progress[q.name] ?? { after: null, byKey: {} };
       continue;
     }
-    const { byKey, report } = await runSavedQuery(q, { budgetMs: Math.min(left, 8000) });
+    const { byKey, report, progress: p } = await runSavedQuery(q, { budgetMs: Math.min(left, 8000), resume: progress[q.name] });
     for (const [key, rows] of Object.entries(byKey)) results[key] = [...(results[key] ?? []), ...rows];
     reports.push(report);
+    if (p) nextProgress[q.name] = p;
   }
-  return { results, reports, configured: queries.map((q) => q.name) };
+  return { results, reports, configured: all.map((q) => q.name), progress: nextProgress };
 }
 
 /**

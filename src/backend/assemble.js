@@ -79,16 +79,21 @@ export function datasetFromGraph(results, services) {
     notePerson(person);
     row.createdBy = person.personId;
   }
-  for (const q of ['DOC_EDITORS', 'CONFLUENCE_CONTRIBUTORS']) {
-    for (const { person, artifact } of results[q] ?? []) {
-      const row = page(artifact);
-      if (!row) continue;
-      notePerson(person);
-      const existing = row.editors.find((e) => e.personId === person.personId);
-      const at = artifact.updatedAt ?? artifact.createdAt;
-      if (existing) existing.at = later(existing.at, at);
-      else row.editors.push({ personId: person.personId, at });
-    }
+  // The last editor is dated by the page's last update. Collaborators are only known to have
+  // touched the page at some point, so they are dated by its creation: one fresh edit by
+  // someone else must not make everyone ever listed look recent.
+  const editorRows = [
+    ...(results.DOC_EDITORS ?? []).map((r) => ({ ...r, at: r.artifact.updatedAt ?? r.artifact.createdAt })),
+    ...(results.CONFLUENCE_CONTRIBUTORS ?? []).map((r) => ({ ...r, at: r.artifact.updatedAt ?? r.artifact.createdAt })),
+    ...(results.DOC_COLLABORATORS ?? []).map((r) => ({ ...r, at: r.artifact.createdAt ?? r.artifact.updatedAt })),
+  ];
+  for (const { person, artifact, at } of editorRows) {
+    const row = page(artifact);
+    if (!row) continue;
+    notePerson(person);
+    const existing = row.editors.find((e) => e.personId === person.personId);
+    if (existing) existing.at = later(existing.at, at);
+    else row.editors.push({ personId: person.personId, at });
   }
 
   const incidents = [];
@@ -131,7 +136,7 @@ export function incidentsFromJira(issuesByService, siteUrl = '') {
       const f = issue.fields ?? {};
       const assignee = f.assignee?.accountId;
       if (!assignee) continue;
-      people.set(assignee, { id: assignee, name: f.assignee.displayName ?? null, kind: 'atlassian' });
+      people.set(assignee, { id: assignee, name: f.assignee.displayName ?? null, email: f.assignee.emailAddress ?? null, kind: 'atlassian' });
       incidents.push({
         id: `jira-${issue.id}`,
         key: issue.key,
@@ -158,6 +163,7 @@ export function mergeSampleWithGraph(bundled, fromGraph) {
     const g = fromGraph?.[key] ?? [];
     const enough = g.length >= Math.floor(0.9 * bundled[key].length);
     provenance[lane] = enough ? 'graph' : 'bundled';
+    if (!enough && g.length) provenance[`${lane}Found`] = { graph: g.length, bundled: bundled[key].length };
     return enough ? g : bundled[key];
   };
   const merged = {
@@ -221,4 +227,64 @@ export function suggestServiceMap({ prs = [], pages = [], projects = [] }) {
     });
   const seen = new Set();
   return services.filter((s) => (seen.has(s.id) ? false : seen.add(s.id)));
+}
+
+/**
+ * One person can reach us twice: as an outside user (a code host's author) and as an
+ * Atlassian account (Confluence, Jira). Records that share an email become one person,
+ * keyed by the Atlassian account when there is one, and every reference is rewritten.
+ */
+export function mergePeopleByEmail(dataset) {
+  const byEmail = new Map();
+  for (const p of dataset.people) {
+    const email = p.email?.trim().toLowerCase();
+    if (!email) continue;
+    const prev = byEmail.get(email);
+    if (!prev || (p.kind === 'atlassian' && prev.kind !== 'atlassian')) byEmail.set(email, p);
+  }
+  const alias = new Map();
+  for (const p of dataset.people) {
+    const keep = byEmail.get(p.email?.trim().toLowerCase());
+    if (keep && keep.id !== p.id) alias.set(p.id, keep.id);
+  }
+  if (!alias.size) return dataset;
+  const id = (x) => (x == null ? x : alias.get(x) ?? x);
+  const dedupe = (list) => {
+    const seen = new Map();
+    for (const e of list) {
+      const k = id(e.personId);
+      const prev = seen.get(k);
+      if (!prev || (e.at ?? '') > (prev.at ?? '')) seen.set(k, { ...e, personId: k });
+    }
+    return [...seen.values()];
+  };
+  const people = new Map();
+  for (const p of dataset.people) {
+    const k = id(p.id);
+    const prev = people.get(k);
+    people.set(k, { ...p, ...prev, id: k, name: prev?.name ?? p.name, kind: prev?.kind === 'atlassian' ? 'atlassian' : p.kind });
+  }
+  return {
+    ...dataset,
+    people: [...people.values()],
+    pullRequests: dataset.pullRequests.map((r) => ({ ...r, author: id(r.author), reviewers: dedupe(r.reviewers ?? []).filter((e) => e.personId !== id(r.author)) })),
+    pages: dataset.pages.map((g) => ({ ...g, createdBy: id(g.createdBy), editors: dedupe(g.editors ?? []) })),
+    incidents: dataset.incidents.map((i) => ({ ...i, assignee: id(i.assignee), resolver: id(i.resolver) })),
+  };
+}
+
+const LANE_KEYS = { code: 'pullRequests', docs: 'pages', incidents: 'incidents' };
+
+/**
+ * A lane whose read was partial (out of time, an error, a skipped query) keeps the previous
+ * cache's data instead of being overwritten with less, so partial reads never look like drops.
+ */
+export function keepLanes(next, prev, partialLanes) {
+  if (!prev || !partialLanes.length) return next;
+  const out = { ...next };
+  for (const lane of partialLanes) {
+    const key = LANE_KEYS[lane];
+    if (key && (prev[key]?.length ?? 0) > (next[key]?.length ?? 0)) out[key] = prev[key];
+  }
+  return out;
 }

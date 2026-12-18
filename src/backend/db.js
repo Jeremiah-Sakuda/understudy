@@ -224,10 +224,10 @@ export async function listStoredAccounts() {
 export async function forgetAccount(accountId) {
   await query('DELETE FROM audit WHERE account_id = ?', accountId);
   await query("UPDATE handovers SET person_id = 'closed-account', person_name = 'Former user' WHERE person_id = ?", accountId);
-  await query("DELETE FROM datasets WHERE name = 'live'");
+  await query("DELETE FROM datasets WHERE name IN ('live', 'live-progress')");
 }
 
 /** An updated account (for example a new name): drop the cached live read so names refresh. */
 export async function refreshAccount() {
-  await query("DELETE FROM datasets WHERE name = 'live'");
+  await query("DELETE FROM datasets WHERE name IN ('live', 'live-progress')");
 }

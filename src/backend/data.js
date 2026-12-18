@@ -1,6 +1,6 @@
 import fernhill from '../sample/fernhill.data.js';
 import { rebaseDataset } from '../engine/index.js';
-import { datasetFromGraph, incidentsFromJira, mergeSampleWithGraph } from './assemble.js';
+import { datasetFromGraph, incidentsFromJira, keepLanes, mergePeopleByEmail, mergeSampleWithGraph } from './assemble.js';
 import { getCachedDataset, listHandovers, saveCachedDataset } from './db.js';
 import { readGraph, probeGraph } from './graph.js';
 import { lookupUsers, searchIncidents } from './jira.js';
@@ -80,12 +80,18 @@ async function syncLive(settings) {
   const services = settings.serviceMap ?? [];
   if (!services.length) return { synced: false, reason: 'no-service-map', reports: [] };
 
-  const { results, reports } = await readGraph({
-    only: ['PR_AUTHORS_ATLASSIAN', 'PR_AUTHORS', 'PR_REVIEWERS', 'CONFLUENCE_CONTRIBUTORS', 'DOC_CREATORS', 'DOC_EDITORS'],
+  const PROGRESS = 'live-progress';
+  const progress = (await getCachedDataset(PROGRESS))?.progress ?? {};
+  const { results, reports, progress: nextProgress } = await readGraph({
+    progress,
+    only: ['PR_AUTHORS_ATLASSIAN', 'PR_AUTHORS', 'PR_REVIEWERS', 'CONFLUENCE_CONTRIBUTORS', 'DOC_CREATORS', 'DOC_EDITORS', 'WORK_ITEM_ASSIGNEES'],
     totalBudgetMs: 14000,
   });
+  await saveCachedDataset(PROGRESS, { progress: nextProgress });
   const fromGraph = datasetFromGraph(results, services);
 
+  // Services with an incident JQL read Jira; the rest fall back to incidents in the graph
+  // (an outside incident tool feeding Teamwork Graph, as the sample connector does).
   const issuesByService = {};
   for (const s of services) {
     if (!s.incidentJql) continue;
@@ -97,6 +103,8 @@ async function syncLive(settings) {
     }
   }
   const fromJira = incidentsFromJira(issuesByService);
+  const jiraServices = new Set(Object.keys(issuesByService));
+  const graphIncidents = fromGraph.incidents.filter((i) => !jiraServices.has(i.serviceId));
 
   const people = new Map();
   for (const p of [...fromGraph.people, ...fromJira.people]) people.set(p.id, { ...people.get(p.id), ...p });
@@ -106,21 +114,34 @@ async function syncLive(settings) {
     for (const id of unnamed) people.get(id).name = names.get(id) ?? 'Unknown person';
   }
 
-  const dataset = {
+  let dataset = mergePeopleByEmail({
     asOf: new Date().toISOString(),
-    people: [...people.values()].map((p) => ({ id: p.id, name: p.name ?? p.id, accountId: p.kind === 'atlassian' ? p.id : null })),
+    people: [...people.values()].map((p) => ({ id: p.id, name: p.name ?? p.id, email: p.email ?? null, kind: p.kind })),
     pullRequests: fromGraph.pullRequests,
     pages: fromGraph.pages,
-    incidents: fromJira.incidents.length ? fromJira.incidents : fromGraph.incidents,
-  };
-  // A graph query that ran out of time or pages leaves the data partial: say so on the page
-  // rather than quietly showing lower coverage.
+    incidents: [...fromJira.incidents, ...graphIncidents],
+  });
+  dataset = { ...dataset, people: dataset.people.map(({ email, kind, ...p }) => ({ ...p, accountId: kind === 'atlassian' ? p.id : null })) };
+
+  // A query that ran out of time, failed, or was skipped leaves its lane partial. That lane
+  // keeps the previous read rather than shrinking, and the page says it is partial.
+  const LANE_OF = { code: ['PR_', 'PULL_'], docs: ['DOC', 'CONFLUENCE'], incidents: ['WORK_ITEM', 'Jira incidents'] };
   const incomplete = reports.filter((r) => !r.complete).map((r) => r.name);
+  const partialLanes = Object.keys(LANE_OF).filter((lane) => incomplete.some((n) => LANE_OF[lane].some((pre) => n.startsWith(pre))));
+  const previous = partialLanes.length ? (await getCachedDataset(LIVE))?.dataset : null;
+  if (previous) {
+    const kept = keepLanes(dataset, previous, partialLanes);
+    if (kept !== dataset) {
+      const ids = new Set(dataset.people.map((p) => p.id));
+      dataset = { ...kept, people: [...dataset.people, ...(previous.people ?? []).filter((p) => !ids.has(p.id))] };
+    }
+  }
   const provenance = {
     code: dataset.pullRequests.length ? 'graph' : 'none',
     docs: dataset.pages.length ? 'graph' : 'none',
-    incidents: fromJira.incidents.length ? 'jira' : dataset.incidents.length ? 'graph' : 'none',
+    incidents: fromJira.incidents.length ? (graphIncidents.length ? 'jira+graph' : 'jira') : dataset.incidents.length ? 'graph' : 'none',
     incomplete,
+    partialLanes,
   };
   const syncedAt = await saveCachedDataset(LIVE, { dataset, provenance, reports });
   return { synced: true, syncedAt, reports, provenance };

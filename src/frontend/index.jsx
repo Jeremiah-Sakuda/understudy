@@ -288,18 +288,32 @@ function ChangeSummary({ delta, services }) {
 function SourceNote({ overview }) {
   const p = overview.provenance ?? {};
   const from = (lane) =>
-    ({ graph: 'Teamwork Graph', bundled: 'the sample bundled with the app', jira: 'Jira incidents', none: 'nowhere yet' })[p[lane]] ?? 'nowhere yet';
+    ({
+      graph: 'Teamwork Graph',
+      bundled: 'the sample bundled with the app',
+      jira: 'Jira incidents',
+      'jira+graph': 'Jira incidents and Teamwork Graph',
+      none: 'nowhere yet',
+    })[p[lane]] ?? 'nowhere yet';
+  const partial = p.partialLanes ?? [];
   return (
     <Stack space="space.100">
       <Text size="small" color="color.text.subtle">
         Code from {from('code')}. Incidents from {from('incidents')}. Docs from {from('docs')}.
         {overview.syncedAt ? ` Last read ${dateLabel(overview.syncedAt)}.` : ''}
       </Text>
+      {p.docs === 'bundled' && p.docsFound && (
+        <Text size="small" color="color.text.subtle">
+          Teamwork Graph has {p.docsFound.graph} of the sample's {p.docsFound.bundled} pages: it keeps only pages edited in about the last
+          30 days, so the full docs history comes from the bundled copy.
+        </Text>
+      )}
       {p.incomplete?.length > 0 && (
         <SectionMessage appearance="warning" title="Some data is still partial">
           <Text>
-            {p.incomplete.join(', ')} ran out of time on the last read, so some counts may be low. Read the latest data again to fill in
-            the rest.
+            The last read of {partial.length ? partial.map(laneName).join(', ') : 'some sources'} didn't finish, so{' '}
+            {partial.length === 1 ? 'that lane keeps' : 'those lanes keep'} the previous read's data instead of dropping. Each read picks up
+            where the last one stopped.
           </Text>
         </SectionMessage>
       )}

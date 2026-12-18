@@ -38,7 +38,8 @@ test('the documents query fills creators and editors from fields, once per perso
     x: node({ __typename: 'ExternalDocument', externalId: 'page-02', title: 'Payments architecture', url: 'https://wiki.fernhill.example/payments-api/x', author: maya, lastEditor: aiko, collaborators: [maya, aiko] }),
   });
   assert.deepEqual(out.DOC_CREATORS.map((r) => r.person.personId), ['fh-maya']);
-  assert.deepEqual(out.DOC_EDITORS.map((r) => r.person.personId), ['fh-aiko', 'fh-maya']);
+  assert.deepEqual(out.DOC_EDITORS.map((r) => r.person.personId), ['fh-aiko']);
+  assert.deepEqual(out.DOC_COLLABORATORS.map((r) => r.person.personId), ['fh-maya', 'fh-aiko']);
   assert.equal(out.DOC_EDITORS[0].artifact.id, 'page-02');
 });
 

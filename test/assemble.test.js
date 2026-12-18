@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fernhill from '../src/sample/fernhill.data.js';
 import { computeCoverage, LANES } from '../src/engine/index.js';
-import { datasetFromGraph, incidentsFromJira, mergeSampleWithGraph, serviceForUrl } from '../src/backend/assemble.js';
+import { datasetFromGraph, incidentsFromJira, keepLanes, mergePeopleByEmail, mergeSampleWithGraph, serviceForUrl } from '../src/backend/assemble.js';
 
 const NOW = Date.parse(fernhill.asOf);
 const services = fernhill.services;
@@ -80,7 +80,7 @@ test('Jira search results become incidents credited to the assignee', () => {
   assert.equal(incidents.length, 1);
   assert.equal(incidents[0].resolver, 'acc-1');
   assert.equal(incidents[0].url, 'https://acme.atlassian.net/browse/OPS-1');
-  assert.deepEqual(people, [{ id: 'acc-1', name: 'Ana', kind: 'atlassian' }]);
+  assert.deepEqual(people, [{ id: 'acc-1', name: 'Ana', email: null, kind: 'atlassian' }]);
 });
 
 test('a service map is drafted from repositories, page titles and an incident space', async () => {
@@ -104,4 +104,43 @@ test('a service map is drafted from repositories, page titles and an incident sp
   assert.deepEqual(map[0].confluenceSpaces, ['PAY']);
   assert.deepEqual(map[1].confluenceSpaces, ['FIN']);
   assert.equal(map[0].incidentJql, 'project = OPS AND text ~ "payments-api"');
+});
+
+test('one person seen as an outside user and as an Atlassian account becomes one person', () => {
+  const merged = mergePeopleByEmail({
+    people: [
+      { id: 'gh-maya', name: 'maya-l', email: 'Maya@Fernhill.example.com', kind: 'external' },
+      { id: '712020:maya', name: 'Maya Lindqvist', email: 'maya@fernhill.example.com', kind: 'atlassian' },
+      { id: 'gh-ben', name: 'Ben', email: null, kind: 'external' },
+    ],
+    pullRequests: [{ id: 'pr-1', serviceId: 's', author: 'gh-maya', reviewers: [{ personId: 'gh-ben', at: '2026-12-01' }, { personId: '712020:maya', at: '2026-12-02' }] }],
+    pages: [{ id: 'p-1', serviceId: 's', createdBy: 'gh-maya', editors: [{ personId: 'gh-maya', at: '2026-11-01' }, { personId: '712020:maya', at: '2026-12-01' }] }],
+    incidents: [{ id: 'i-1', serviceId: 's', assignee: 'gh-maya', resolver: 'gh-maya' }],
+  });
+  assert.deepEqual(merged.people.map((p) => p.id).sort(), ['712020:maya', 'gh-ben']);
+  assert.equal(merged.people.find((p) => p.id === '712020:maya').kind, 'atlassian');
+  assert.equal(merged.pullRequests[0].author, '712020:maya');
+  assert.deepEqual(merged.pullRequests[0].reviewers.map((r) => r.personId), ['gh-ben'], 'an author is not also their own reviewer');
+  assert.deepEqual(merged.pages[0].editors, [{ personId: '712020:maya', at: '2026-12-01' }]);
+  assert.equal(merged.incidents[0].assignee, '712020:maya');
+});
+
+test('a partial read keeps the previous lane instead of shrinking it', () => {
+  const prev = { pullRequests: [1, 2, 3], pages: [1, 2], incidents: [1] };
+  const next = { pullRequests: [1], pages: [], incidents: [1, 2] };
+  const kept = keepLanes(next, prev, ['code', 'docs', 'incidents']);
+  assert.equal(kept.pullRequests.length, 3);
+  assert.equal(kept.pages.length, 2);
+  assert.equal(kept.incidents.length, 2, 'a lane that grew keeps the new read');
+  assert.equal(keepLanes(next, prev, []), next, 'complete reads replace the cache');
+});
+
+test('page collaborators are dated by the page creation, not its latest edit', () => {
+  const services = [{ id: 'payments-api', repos: [], spaces: [], paths: ['payments-api'] }];
+  const artifact = { id: 'page-9', title: 'Runbook', url: 'https://wiki.fernhill.example/payments-api/runbook', createdAt: '2026-01-05T00:00:00Z', updatedAt: '2026-12-15T00:00:00Z' };
+  const person = (id) => ({ personId: id, name: id, kind: 'external' });
+  const out = datasetFromGraph({ DOC_EDITORS: [{ person: person('aiko'), artifact }], DOC_COLLABORATORS: [{ person: person('maya'), artifact }] }, services);
+  const editors = Object.fromEntries(out.pages[0].editors.map((e) => [e.personId, e.at]));
+  assert.equal(editors.aiko, '2026-12-15T00:00:00Z');
+  assert.equal(editors.maya, '2026-01-05T00:00:00Z');
 });
