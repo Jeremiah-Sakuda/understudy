@@ -88,6 +88,8 @@ An absence can name several people (a holiday week, a reorg). The rule is the sa
 ## Known limits
 
 - **Exposure, not skill.** The model counts recent hands-on work. It doesn't know seniority, availability, time zones, or who else is away at the same time. The handover plan avoids people who already carry many lanes (a load penalty), but the manager makes the final call.
+- **Docs history in Teamwork Graph is short.** On the demo site the graph returned only documents touched in roughly the last 30 days (10 of the sample's 30). In live mode the docs lane therefore sees recent editors only. That mostly matches the model, since a page untouched for a month scores low after decay anyway, but it means the 1.5 floor for docs needs two edits inside about a month rather than inside a quarter. Confluence pages read through `atlassian_user_contributed_to_confluence_page` aren't affected. In sample mode the docs lane uses the bundled copy, and the page says why.
+- **Collaborators are dated by the page's creation.** A document's collaborators are listed without dates, so only the last editor gets the page's update time. One fresh edit can't make everyone ever listed on a page look recent, or turn their handover practice into full credit.
 - **Reviewer and editor times** are approximated from the artifact's last update when the source has no per-person timestamp (Teamwork Graph relationships). The margin test checks the scorer tolerates this.
 - **Incidents in live mode** come from Jira JQL (assignee and resolution) or Teamwork Graph assignees. Who was in the war room, on-call rotations and chat aren't visible yet.
 - **Bursts.** Twenty pull requests in one week count as twenty contributions. Decay limits how long a burst matters, but doesn't cap it.

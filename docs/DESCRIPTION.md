@@ -49,7 +49,7 @@ When someone is away, a team loses access to whatever only that person knows, an
 | Service catalogs with ownership fields | Backstage, Compass | The owning team or on-call contact that someone entered for each component | Counts who has recently done the work, weighted by how recent it is, instead of reading a field someone has to keep current. An owner field says who is responsible; it doesn't say how many people could actually step in. |
 | Engineering analytics | LinearB, Swarmia, Jellyfish | Mostly delivery flow and where engineering time goes | Answers one narrow question, "who could step in?", and doesn't score people. |
 
-A worked example from the sample company. Payments-api's code lane has 4 people who could step in, so a code-only bus-factor view rates it safe. Its incidents lane has one: Maya handled 9 of the last 11 payments-api incidents. Plan Maya's leave and that lane falls to nobody, while code still has 3.
+A worked example from the sample company. Payments-api's code lane has 4 people who could step in, so a code-only bus-factor view rates it safe. Its incidents lane has one: Maya was on 10 of the last 14 payments-api incidents. Plan Maya's leave and that lane falls to nobody, while code still has 3.
 
 What none of these typically do is close the loop. Understudy turns each gap into an assigned Jira work item with a named understudy and mentor, and then checks whether real work followed before it gives full credit.
 

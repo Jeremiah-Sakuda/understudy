@@ -143,7 +143,7 @@ A judge's fresh site has one user, so every service would show a single understu
 
 | Service | Code | Incidents | Docs | Story |
 |---|---|---|---|---|
-| payments-api | 4 | 1 | 2 | Maya handled 9 of the last 11 incidents |
+| payments-api | 4 | 1 | 2 | Maya was on 10 of the last 14 incidents |
 | ledger | 1 | 2 | 1 | Maya authored or reviewed nearly every PR |
 | fraud-rules | 3 | 2 | 0 | No runbook anyone has touched in 90 days |
 | notifications | 3 | 3 | 2 | Healthy control case |

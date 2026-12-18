@@ -40,7 +40,7 @@ A Forge app for Jira, for engineering managers planning an absence: parental lea
 | `src/index.js` | Every Forge function handler named in `manifest.yml` |
 | `src/sample/fernhill.data.js` | The fictional Fernhill Payments company (generated; don't edit) |
 | `scripts/` | Sample generator, coverage report, calibration sweep, backtest, bundle and manifest check, query printout |
-| `test/` | 41 tests, including the four planted demo stories, practice credit and several people away at once |
+| `test/` | 53 tests, including the four planted demo stories, practice credit and several people away at once |
 | `docs/` | PRD, install guide, submission write-ups, scoring method, Marketplace listing, video script |
 
 ## Commands

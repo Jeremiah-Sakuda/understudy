@@ -140,5 +140,5 @@ The judges verified the round-2 fixes in code. What they raised next:
 - **Practice is capped** at 1 per person and lane. A test shows ten closed tickets don't make an understudy.
 - **Reviewer suggestions** pick the qualified person with the least work across the service. For payments-api that's Aiko, not Maya.
 - **Backtest:** reports the naive "top handler so far" baseline, which beats Understudy at predicting the next handler (37% against 27%). METHOD.md says plainly that this isn't the question Understudy answers.
-- **Evidence window:** opens with "Most often on it: Maya Lindqvist (10 of 14)". The video now quotes that line.
+- **Evidence window:** opens with "Most often on it: Maya Lindqvist (10 of 14)". The video and the description quote it (corrected in round 4; until then the voiceover still said nine of eleven).
 - **Copy:** "absence planning" everywhere, an empty state, "Saved." feedback, plainer payoff text, named table headers, and Close no longer primary.

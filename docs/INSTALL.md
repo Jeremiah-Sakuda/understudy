@@ -4,7 +4,7 @@ Two steps to the first result, about two minutes. Everything after step 3 is opt
 
 Understudy ships with Fernhill Payments, a fictional team of 12 engineers with 5 services and six months of history. A copy is bundled inside the app, so the map and the absence plan work the moment the app is installed, with no setup.
 
-You need to be an admin on the Jira site. Apps that read Teamwork Graph may need an organization admin to install them; whoever created a test site is normally its org admin.
+You need to be an admin on the Jira site, and the site needs at least one Jira space for the handover items (create any space first if it has none). Apps that read Teamwork Graph may need an organization admin to install them; whoever created a test site is normally its org admin.
 
 ## 1. Install the app
 
@@ -65,11 +65,11 @@ The bundled copy is enough for everything above. To see the same company come fr
 3. Find **Understudy** and select **View app details**.
 4. Open the **Connections** tab.
 5. Under **Teamwork Graph connectors**, select **Connect** next to **Fernhill sample**.
-6. Name the connection **Fernhill sample** and select **Connect**.
+6. Name the connection **Fernhill sample**, accept the connector terms, and select **Connect**.
 
 <!-- screenshot: docs/img/02-connections.png -->
 
-Loading takes under a minute. <!-- measured time: fill in after the install test --> In Understudy, **Settings**, **Sources** shows the connector's state and where each lane's data came from.
+Loading takes under a minute. <!-- measured time: fill in after the install test --> In Understudy, **Settings**, **Sources** says how many objects and people are in Teamwork Graph, and **Check sources** reads them back. The line under the map on the **Coverage** tab says where each lane's data came from: code and incidents from Teamwork Graph, docs from the bundled copy, because the graph keeps only pages edited in about the last 30 days.
 
 ## 8. Optional: your own data
 
