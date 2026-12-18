@@ -140,8 +140,12 @@ export async function setHandoverClosed(id, closedAt) {
 }
 
 // ---------------------------------------------------------------- snapshots
+/** A safe integer for an inlined LIMIT (1 to 1000). */
+const toLimit = (n) => Math.min(1000, Math.max(1, Math.floor(Number(n) || 1)));
+
 export async function latestSnapshots(mode, limit = 2) {
-  const rows = await query('SELECT body FROM snapshots WHERE mode = ? ORDER BY id DESC LIMIT ?', mode, limit);
+  // Forge SQL doesn't accept a bound parameter in LIMIT, so the (integer) limit is inlined.
+  const rows = await query(`SELECT body FROM snapshots WHERE mode = ? ORDER BY id DESC LIMIT ${toLimit(limit)}`, mode);
   return rows.map((r) => JSON.parse(r.body));
 }
 
@@ -194,7 +198,7 @@ export async function addAudit({ accountId, action, subject, sameAs }) {
 }
 
 export async function listAudit(limit = 20) {
-  const rows = await query('SELECT at, account_id, action, subject FROM audit ORDER BY id DESC LIMIT ?', limit);
+  const rows = await query(`SELECT at, account_id, action, subject FROM audit ORDER BY id DESC LIMIT ${toLimit(limit)}`);
   return rows.map((r) => ({ at: r.at, accountId: r.account_id, action: r.action, subject: r.subject }));
 }
 
