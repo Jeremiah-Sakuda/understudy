@@ -37,8 +37,8 @@ Closing a ticket isn't the same as knowing a system. So a closed handover counts
 
 When someone is away, a team loses access to whatever only that person knows, and most teams find the gap during the next incident. Nothing in Jira today shows a manager, service by service, who else could step in.
 
-- In Panopto's survey of more than 1,000 US workers, 42% of role knowledge was held by that worker alone. The survey priced poor knowledge sharing at $47M a year for a large US company. (Panopto, Workplace Knowledge and Productivity Report. It's an older vendor survey, so treat it as directional.)
-- Across 133 popular GitHub applications, 46% had a truck factor of one and another 28% a truck factor of two (Avelino et al., "A novel approach for estimating truck factors", 2016).
+- In Panopto's 2018 survey of more than 1,000 US workers, 42% of institutional knowledge was unique to the individual. Panopto's model put the cost of poor knowledge sharing at $47M a year for a large US business of about 17,700 employees. (Panopto, Workplace Knowledge and Productivity Report. It's a vendor survey and a modeled cost, so treat it as directional.)
+- Across 133 popular GitHub applications, 34% had a truck factor of one and another 31% a truck factor of two (Avelino et al., "A novel approach for estimating truck factors", ICPC 2016).
 - CodeScene's documentation notes that many codebases depend on just two or three developers.
 
 ## How it differs

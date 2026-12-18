@@ -42,7 +42,7 @@ When someone leaves, a team loses whatever only that person knew, and most teams
 ### How common it is
 
 - Panopto's survey of 1,000+ US workers found that 42% of role knowledge is held by that worker alone, and it priced poor knowledge sharing at $47M a year for a large US company (Panopto, HR Dive). It's an older vendor survey, so the pitch treats it as directional.
-- Across 133 popular GitHub applications, 46% had a truck factor of one and another 28% a truck factor of two (Avelino et al.).
+- Across 133 popular GitHub applications, 34% had a truck factor of one and another 31% a truck factor of two (Avelino et al., ICPC 2016).
 - CodeScene's documentation says many codebases depend on just two or three developers (CodeScene terminology).
 
 ### Who it's for
@@ -170,7 +170,7 @@ The video runs 4:40 and follows Priya through one sitting, from Maya's resignati
 | Time | On screen | Voiceover gist |
 |---|---|---|
 | 0:00 to 0:25 | Maya's resignation note, then Priya's Jira | Maya leaves in two weeks. Priya knows her tickets, not what only Maya knows. |
-| 0:25 to 0:50 | One card with two numbers (42% of role knowledge held by one person; 46% of popular projects with a truck factor of one) | This is normal, and teams find out during the next outage. |
+| 0:25 to 0:50 | One card with two numbers (42% of role knowledge held by one person; 34% of popular projects with a truck factor of one) | This is normal, and teams find out during the next outage. |
 | 0:50 to 1:40 | Coverage map: payments-api shows 4 on code, 1 on incidents. Click the cell to see the evidence. | Understudy counts who could step in, per service, across code, incidents and docs, from the Teamwork Graph. |
 | 1:40 to 2:30 | What-if on Maya: payments-api incidents and ledger code fall to zero; the runbook has no other editor | Three gaps no code-only tool would show together. |
 | 2:30 to 3:20 | Handover plan: four proposed tasks with candidates, created as Jira work items in one click | The fix is concrete work, assigned today. |

@@ -76,7 +76,7 @@ Everything in the repo is built and tested locally (`npm test`, `npm run check`)
 ## Dec 21: submit
 
 19. **Record the video** from docs/VIDEO-SCRIPT.md: about 3:50 (never past 4:15), no music, fictional names only, no outside logos. Reset first as the production notes say. In sample mode a closed item stays Practice by design, so say the full-credit line over the Practice panel. For the MCP beat, record Claude Code in a terminal with the welcome banner cleared. Upload it to YouTube as Public.
-20. **Check the three sourced numbers** in docs/DESCRIPTION.md against the original sources. They come from the PRD; I haven't verified them. The video's statistics card uses the same two sources.
+20. **Sourced numbers: checked on Dec 18.** The truck-factor figures were wrong in the PRD (46% and 28%); the paper says 34% have a truck factor of one and 31% of two, and the docs and video card now say so. Panopto's 42% and $47M match its 2018 release (the $47M is a modeled cost for a business of about 17,700 people). CodeScene's "two or three developers" is from its own terminology page. Nothing left to do here.
 21. **Submit**, as early as you have a working install link and video. Edits stay open until Dec 22, 12:00 pm PT.
     - Category: Apps for Software Teams, with a one-line reason, for example "context for managers to see who can step in on each service".
     - Bonuses: you may select several. Select Best apps with Teamwork Graph integration, Best Agents (Rovo/Assignable), Best app with Atlassian MCP, and Best Marketplace published app. A submission can win only one bonus.
