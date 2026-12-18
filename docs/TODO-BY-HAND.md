@@ -27,19 +27,12 @@ Everything in the repo is built and tested locally (`npm test`, `npm run check`)
    npx forge install --product jira --site <your-demo-site>.atlassian.net
    ```
 6. **Connect the sample: done Dec 18.** Connected on the demo site (Atlassian Administration, the site, Connected apps, Understudy, View app details, Connections, Teamwork Graph connectors, Connect, "Fernhill sample"). Spike 3 found three rejections, now fixed: pull requests key their repository by `repositoryId`, the sample emails needed a real-looking domain (`fernhill.example.com`), and the work-item subtype is the uppercase enum `INCIDENT`. Settings now reads `done, 410 objects and 12 people loaded`. To reload after a connector change, open the same Connections tab, select Update, then Save.
-7. **Save the Teamwork Graph queries** (new apps can't send raw Cypher). Print them:
-   ```powershell
-   npm run queries
-   ```
-   For each one: open teamwork-graph.atlassian.com/query-builder, paste the Cypher, validate it, submit it against the Understudy app, and copy the `queryKey`. Then set it for both environments, for example:
-   ```powershell
-   npx forge variables set TWG_Q_PR_AUTHORS <queryKey>
-   ```
-   ```powershell
-   npx forge variables set --environment production TWG_Q_PR_AUTHORS <queryKey>
-   ```
-   Redeploy after setting variables. If the Query Builder rejects a query, send me the error: the relationship names come from the docs and are unverified against real data.
-8. **Run spikes 1 and 2 from inside the app.** Settings tab, "Check sources". Each saved query reports its row count or error. On the Coverage tab, the source line says "Code from Teamwork Graph" once the graph returns at least 90% of the sample. Send me the per-query lines either way. If a query errors on a field name, the selection set is in `src/backend/graph.js` (`NODE_FIELDS`).
+7. **Save the Teamwork Graph queries: done Dec 18.** All six are saved in the Query Builder against Understudy, and their keys are set as `TWG_Q_*` variables in development and production. What the Query Builder showed on the demo site:
+   - PR authorship is a relationship (`external_user_created_external_pull_request`, 320 rows on the sample).
+   - Reviewers, document authors and editors, and incident assignees are fields on the objects, not relationships (the relationship versions returned 0 rows), so PR_REVIEWERS, DOCUMENTS and WORK_ITEMS query the objects (`RETURN x`) and read people from the fields.
+   - `atlassian_user_contributed_to_confluence_page` works on real Confluence data (275 rows on the demo site).
+   If you ever re-save a query, print the current Cypher with `npm run queries`, then `sh scripts/forge.sh variables set -e production TWG_Q_<NAME> <queryKey>` and redeploy.
+8. **Spikes 1 and 2 from inside the app (Settings, Check sources).** Found and fixed on Dec 18: the operation name must look like `company_operation`, a pull request's `status` (an enum) clashes with a work item's (a string) unless aliased, and pages are capped at 25. The last run returned `PERMISSION_RATE_LIMITED` on every query, probably throttling after a burst of Query Builder runs; the app now retries briefly. Run Check sources again: each query should report rows, and the Coverage source line should say "Code from Teamwork Graph". Send me the per-query lines either way.
 9. **Run spike 4 (the demo site's own data).** In Settings, switch to "This site's own data" (it asks you to confirm), then select **Draft from my data** and check what it proposes. If it finds nothing, paste a map by hand. To fill it in, look at what the seeded site has: the JSM project keys, the Confluence space keys, and any connected repos. Example:
    ```json
    [{ "id": "payments-api", "repos": ["acme/payments-api"], "incidentJql": "project = OPS AND issuetype = Incident", "confluenceSpaces": ["PAY"] }]
