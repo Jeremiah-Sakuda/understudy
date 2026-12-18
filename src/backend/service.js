@@ -240,15 +240,17 @@ export async function whatIf({ personId: requested, reason, from, to }, { accoun
   };
 }
 
-export async function getPlan({ personId: requested, audit = true } = {}, { accountId } = {}) {
+export async function getPlan({ personId: requested } = {}, { accountId } = {}) {
   const settings = await getSettings();
   const personId = awayIds(requested);
   if (personId) await requireWhatIf(settings);
   const { dataset } = await loadDataset(settings);
   // Every way of planning someone's absence is logged, not only the page's absence tab.
-  if (personId && audit) {
+  // Always logged; the server folds repeats (the same person, by the same account, within ten
+  // minutes of planning or creating) into a time refresh, so the browser can't skip the entry.
+  if (personId) {
     const name = personName(dataset, personId);
-    await addAudit({ accountId, action: 'what-if', subject: `${name} (handover plan)`, sameAs: name, keepSubject: true }).catch((err) =>
+    await addAudit({ accountId, action: 'what-if', subject: `${name} (handover plan)`, sameAs: name, keepSubject: true, sameAsActions: ['what-if', 'handover'] }).catch((err) =>
       console.warn('audit write failed:', String(err?.message ?? err)),
     );
   }
@@ -592,9 +594,10 @@ export async function postCoverageAlerts(now = Date.now()) {
   const staleLines =
     staleKey && settings.staleNoticeFor !== staleKey
       ? [
-          `Not read in full for over a day, so left out of tonight's check: ${stale
+          `Not read in full for over a day and a half, so left out of tonight's check: ${stale
             .map((p) => {
-              const what = p.serviceId ? `${dataset.services.find((x) => x.id === p.serviceId)?.name ?? p.serviceId} ${p.lane}` : p.lane;
+              const lane = LANE_LABELS[p.lane]?.toLowerCase() ?? p.lane;
+              const what = p.serviceId ? `${dataset.services.find((x) => x.id === p.serviceId)?.name ?? p.serviceId} ${lane}` : `${lane}, all services`;
               return Number.isFinite(p.days) ? `${what} (${Math.floor(p.days)} days)` : `${what} (never read in full)`;
             })
             .join(', ')}.`,

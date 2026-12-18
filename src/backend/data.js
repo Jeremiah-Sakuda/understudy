@@ -42,7 +42,9 @@ export async function loadDataset(settings, now = Date.now()) {
     const fromGraph = rebaseDataset({ ...cached.dataset, asOf: cached.anchor }, now);
     ({ dataset, provenance } = mergeSampleWithGraph(bundled, fromGraph));
     // A throttled read keeps the last good lanes; the page says which lanes are partial.
-    provenance = { ...provenance, partialLanes: cached.partialLanes ?? [], incomplete: cached.incomplete ?? [] };
+    // Only lanes actually shown from the graph: a lane on the bundled copy isn't partial.
+    const partialLanes = (cached.partialLanes ?? []).filter((l) => provenance[l] === 'graph');
+    provenance = { ...provenance, partialLanes, incomplete: partialLanes.length ? cached.incomplete ?? [] : [] };
   }
   // synthetic: the sample's history is re-dated to now on every read, so none of it can count
   // as work done after a handover item was created (see practice credit).
@@ -80,14 +82,12 @@ async function syncSample() {
       fromGraph = { ...kept, people: [...fromGraph.people, ...(previous.dataset.people ?? []).filter((p) => !ids.has(p.id))] };
     }
   }
-  const keptFromBefore = Boolean(previous?.dataset && previous.anchor === ingest.anchor);
   const syncedAt = await saveCachedDataset(SAMPLE_GRAPH, {
     anchor: ingest.anchor,
     dataset: fromGraph,
     reports,
     partialLanes: partial,
     incomplete: reports.filter((r) => !r.complete).map((r) => r.name),
-    keptFromBefore,
   });
   return {
     synced: true,
@@ -103,7 +103,8 @@ async function syncSample() {
  */
 export function windowedJql(jql) {
   const where = String(jql).replace(/\border\s+by\b[\s\S]*$/i, '').trim();
-  return `(${where}) AND created >= -270d ORDER BY created DESC`;
+  const window = 'created >= -270d ORDER BY created DESC';
+  return where ? `(${where}) AND ${window}` : window;
 }
 
 /** Lanes whose graph query (by report name) didn't finish. Jira reports are per service, not here. */
@@ -185,17 +186,21 @@ async function syncLive(settings) {
   const before = partialLanes.length || partialCells.length ? await getCachedDataset(LIVE) : null;
   const previous = before?.dataset;
   if (previous) {
-    let kept = keepLanes(dataset, previous, partialLanes);
+    // Code and docs: a partial lane keeps the previous read whole.
+    let kept = keepLanes(dataset, previous, partialLanes.filter((l) => l !== 'incidents'));
+    // Incidents come from two sources, so each keeps its own: services read from Jira keep their
+    // fresh incidents unless their own search failed, and only graph-fed services fall back to
+    // the previous graph read when the graph query was partial.
     const cellServices = new Set(partialCells.map((c) => c.split(':')[0]));
-    if (cellServices.size) {
-      kept = {
-        ...kept,
-        incidents: [
-          ...kept.incidents.filter((i) => !cellServices.has(i.serviceId)),
-          ...(previous.incidents ?? []).filter((i) => cellServices.has(i.serviceId)),
-        ],
-      };
-    }
+    const graphFed = (i) => !jiraServices.has(i.serviceId);
+    const prevGraph = (previous.incidents ?? []).filter(graphFed);
+    const newGraph = dataset.incidents.filter(graphFed);
+    const useGraph = partialLanes.includes('incidents') && prevGraph.length > newGraph.length ? prevGraph : newGraph;
+    const jira = [
+      ...dataset.incidents.filter((i) => !graphFed(i) && !cellServices.has(i.serviceId)),
+      ...(previous.incidents ?? []).filter((i) => !graphFed(i) && cellServices.has(i.serviceId)),
+    ];
+    if (useGraph !== newGraph || cellServices.size) kept = { ...kept, incidents: [...jira, ...useGraph] };
     if (kept !== dataset) {
       const ids = new Set(dataset.people.map((p) => p.id));
       dataset = { ...kept, people: [...dataset.people, ...(previous.people ?? []).filter((p) => !ids.has(p.id))] };

@@ -107,12 +107,16 @@ test('a cursor the gateway rejects is dropped, so a query cannot stay partial fo
   // Any error other than a throttle drops the progress at once: the next read starts at page 1.
   const bad = await readGraph({ ...opts, request: failingGateway(pages, 1, 'BAD_CURSOR') });
   assert.deepEqual(bad.progress, {});
-  // A throttle keeps the cursor once, then gives up on it if the same page fails again.
+  // A throttle keeps the cursor and the rows already read, however many reads it lasts.
   const t1 = await readGraph({ ...opts, request: failingGateway(pages, 1, 'PERMISSION_RATE_LIMITED') });
   assert.equal(t1.progress.WORK_ITEMS.after, '1');
-  assert.equal(t1.progress.WORK_ITEMS.failures, 1);
   const t2 = await readGraph({ ...opts, progress: t1.progress, request: failingGateway(pages, 1, 'PERMISSION_RATE_LIMITED') });
-  assert.deepEqual(t2.progress, {});
+  assert.equal(t2.progress.WORK_ITEMS.after, '1');
+  assert.equal(t2.progress.WORK_ITEMS.byKey.WORK_ITEM_ASSIGNEES.length, 1, 'rows read before the throttle are kept');
+  // Once the throttle lifts, the read finishes from where it stopped.
+  const done = await readGraph({ ...opts, progress: t2.progress, request: gateway(pages).request });
+  assert.equal(done.reports[0].complete, true);
+  assert.equal(done.results.WORK_ITEM_ASSIGNEES.length, 2);
 });
 
 test('stale parts are named one by one: a stuck service does not silence fresh lanes', () => {
@@ -135,4 +139,5 @@ test('stale parts are named one by one: a stuck service does not silence fresh l
 test('incident searches are limited to the scoring window, newest first', () => {
   assert.equal(windowedJql('project = OPS AND text ~ "ledger"'), '(project = OPS AND text ~ "ledger") AND created >= -270d ORDER BY created DESC');
   assert.equal(windowedJql('project = OPS order by priority'), '(project = OPS) AND created >= -270d ORDER BY created DESC');
+  assert.equal(windowedJql('ORDER BY created'), 'created >= -270d ORDER BY created DESC', 'no filter left: no empty brackets');
 });

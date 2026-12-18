@@ -509,8 +509,7 @@ function HandoverPlan({ overview, personId: absentId, personName, absence, proje
     (silent = false) => {
       if (!silent) setPlan(null);
       setError(null);
-      // A reload after creating items is the same plan: it doesn't add another audit entry.
-      call('getPlan', personId ? { personId, audit: !silent } : {})
+      call('getPlan', personId ? { personId } : {})
       .then((res) => {
         setPlan(res.plan);
         setCode(res.code ?? null);
@@ -946,8 +945,8 @@ function Settings({ onChanged }) {
         />
         <Text>
           Each night Understudy checks for drops and comments on one "Understudy coverage watch" work item in this space. Watch that item
-          to get the alerts by email. Lanes whose last read was partial are left out, and on live data that hasn't been read for a day and a
-          half the check says so instead of reporting drops.
+          to get the alerts by email. Lanes or services whose last read was partial are left out. On live data, any lane or service not read
+          in full for a day and a half is left out and named in the comment, and the rest are still checked.
         </Text>
         {settings.watchIssueKey && <Inline>{issueLink(settings.watchIssueKey)}</Inline>}
         {settings.alertsEnabled !== false && !settings.alertProjectKey && (

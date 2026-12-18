@@ -234,6 +234,7 @@ export async function runSavedQuery(q, { budgetMs = 8000, maxPages = 40, resume 
         continue;
       }
       if (json.errors?.length) {
+        report.rateLimited = isRateLimited(json.errors);
         report.error = json.errors.map((e) => [e.extensions?.code, e.message].filter(Boolean).join(': ')).join('; ');
         break;
       }
@@ -257,14 +258,10 @@ export async function runSavedQuery(q, { budgetMs = 8000, maxPages = 40, resume 
     report.error = String(err?.message ?? err);
   }
   report.rows = Object.values(byKey).reduce((n, r) => n + r.length, 0);
-  // Where to pick up next time. After a throttle the next read retries the page that failed. Any
-  // other error, or the same cursor failing twice, drops the progress: a cursor the gateway keeps
-  // rejecting would otherwise pin the query (and its lane) as partial for good.
-  let progress = !report.complete && after ? { after, byKey, failures: 0 } : null;
-  if (progress && report.error) {
-    const failures = resume?.after === after ? (resume.failures ?? 0) + 1 : 1;
-    progress = /RATE_LIMITED/.test(report.error) && failures < 2 ? { ...progress, failures } : null;
-  }
+  // Where to pick up next time. A throttle keeps the cursor and the rows however long it lasts,
+  // and the next read retries the same page. Any other error drops the progress, because a cursor
+  // the gateway rejects would otherwise pin the query (and its lane) as partial for good.
+  const progress = !report.complete && after && (!report.error || report.rateLimited) ? { after, byKey } : null;
   return { byKey, report, progress };
 }
 
