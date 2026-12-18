@@ -257,3 +257,51 @@ All three judges confirmed every round-4 finding fixed in code. The only excepti
 - **Agent:** coverage answers open with "ledger's weakest lane is code: only one person could step in."
 - **Tests:** 58. New ones cover resuming from a saved cursor against a fake gateway, the query-to-lane mapping, an alert drop surviving a partial night, a single untrusted cell, and data age.
 - **Docs:** the alert space everywhere alerts are described, the absence-planning wording in the bonus and Marketplace docs, 37 document rows, and the built demo's four gaps in the PRD.
+
+## Round 6, commit 0fc0ddb
+
+| Judge | Tech | Design | Impact | Innovation | Presentation | Mean |
+|---|---|---|---|---|---|---|
+| 1 | 9.0 | 7.9 | 7.7 | 7.5 | 8.0 | 8.0 |
+| 2 | 8.6 | 7.9 | 7.9 | 7.5 | 8.3 | 8.0 |
+| 3 | 8.5 | 8.1 | 7.8 | 7.4 | 8.0 | 8.0 |
+| **Panel** | **8.70** | **7.97** | **7.80** | **7.47** | **8.10** | **8.01** (+0.08) |
+
+Bonus competitiveness (panel average): Teamwork Graph 8.8, Agents 8.1, MCP 7.3, Marketplace 6.3.
+
+Every round-5 finding was confirmed fixed. The gains are shrinking (+0.16, +0.10, +0.08), and Quality of the Idea has held at 7.47 for three rounds. The new findings were edge cases in the partial-read recovery added in rounds 4 and 5:
+
+- **Judges 1 and 2:**
+  - A cursor the gateway kept rejecting was retried forever, so its lane stayed partial.
+  - Its age then skipped the whole nightly check.
+  - A Jira service that failed every night never aged and was never named.
+  - The cut-off service ids with `_` or `.` never matched incident titles.
+- **Judge 1:**
+  - When the graph incidents query was also partial, the per-service Jira carry-over was skipped.
+  - In sample mode, partial reads were hidden.
+  - The auto-seeded alert space created its watch item as the app.
+- **Judge 2:** a busy service hit the 300-issue cap on every read, so its incidents froze at the first read.
+- **Judge 3:**
+  - Every reload after a create added an audit entry.
+  - The created-items audit line repeated itself.
+  - Tied weakest lanes read "lane is incidents and docs".
+  - The video note was wrong for a site with earlier takes.
+  - README's test count was stale.
+
+### Changes after round 6
+
+- **Staleness by part:**
+  - Each lane, and each service with its own incident JQL, keeps the time it was last read in full.
+  - A part never read in full counts as stale.
+  - Stale parts are left out of the nightly check and named once in its comment; fresh parts are still checked (`staleParts`).
+- **Cursors:** a throttled page is retried once from its cursor. Any other error, or the same page failing twice, drops the progress and the next read starts at page 1.
+- **Jira:**
+  - Incident searches are limited to the last 270 days, newest first, so hitting the cap counts as a complete read.
+  - Failed services always keep their own previous incidents.
+- **Sample mode:** a throttled read keeps the last good lanes and the page says which are partial.
+- **Alerts:** whenever an admin creates handover items with no alert space set, that space becomes the alert space and the watch item is created then, as the admin.
+- **Audit:** the reload after a create doesn't log again, and created items read "created handover items for Maya Lindqvist (4 items in OPS)".
+- **Copy:**
+  - "ledger's weakest lanes are code and docs: only one person could step in on each."
+  - The partial-data warning names services.
+- **Tests:** 61, adding cursor rejection and throttle retries, stale parts by service, and the windowed JQL.
