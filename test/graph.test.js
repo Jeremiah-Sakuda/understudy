@@ -75,3 +75,9 @@ test('the request passes the gateway checks seen on the demo site', () => {
   // Pages are capped at 25.
   assert.match(q, /first: 25,/);
 });
+
+test('rate-limit errors from the gateway are recognised for a retry', async () => {
+  const { isRateLimited } = await import('../src/backend/graph.js');
+  assert.ok(isRateLimited([{ message: 'Permission checks are temporarily unavailable.', extensions: { code: 'PERMISSION_RATE_LIMITED' } }]));
+  assert.ok(!isRateLimited([{ message: "The 'first' argument must not exceed 25", extensions: { code: 'INVALID_REQUEST' } }]));
+});

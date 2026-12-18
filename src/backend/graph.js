@@ -201,6 +201,10 @@ export function rowsFromColumns(name, q, cols) {
   return out;
 }
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+export const isRateLimited = (errors) =>
+  (errors ?? []).some((e) => /RATE_LIMITED/.test(e.extensions?.code ?? '') || /rate.?limit/i.test(e.message ?? ''));
+
 /**
  * Runs one saved query to the end (or until the budget runs out) and returns its rows by
  * result key, plus what happened, for the data-sources panel.
@@ -211,10 +215,17 @@ export async function runSavedQuery(q, { budgetMs = 8000, maxPages = 40 } = {}) 
   const report = { name: q.name, pages: 0, rows: 0, complete: false, error: null };
   const query = customQueryFor(q.fields);
   let after = null;
+  let retries = 0;
   try {
     while (report.pages < maxPages && Date.now() - started < budgetMs) {
       const res = await api.asUser().requestTeamworkGraph(query, { queryKey: q.queryKey, queryParams: {}, after });
       const json = await res.json();
+      if (json.errors?.length && isRateLimited(json.errors) && retries < 2 && Date.now() - started + 2500 < budgetMs) {
+        // The gateway asks for a short delay when its permission checks are busy.
+        retries += 1;
+        await sleep(1000 * retries);
+        continue;
+      }
       if (json.errors?.length) {
         report.error = json.errors.map((e) => [e.extensions?.code, e.message].filter(Boolean).join(': ')).join('; ');
         break;
