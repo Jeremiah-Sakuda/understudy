@@ -113,7 +113,7 @@ export const resultKeys = (name, q) => (q.emit ? Object.keys(q.emit) : [name]);
 export function customQueryFor(fields = NODE_FIELDS) {
   return `
 query Understudy_coverageQuery($queryKey: String!, $queryParams: CypherRequestParams, $after: String) {
-  customQuery(queryKey: $queryKey, queryParams: $queryParams, first: 100, after: $after) {
+  customQuery(queryKey: $queryKey, queryParams: $queryParams, first: 25, after: $after) {
     edges {
       node {
         columns {

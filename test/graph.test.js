@@ -72,4 +72,6 @@ test('the request passes the gateway checks seen on the demo site', () => {
   // status is an enum on pull requests and a string on work items, so one of them is aliased.
   assert.match(q, /prStatus: status/);
   assert.match(customQueryFor(GRAPH_QUERIES.PR_REVIEWERS.fields), /prStatus: status/);
+  // Pages are capped at 25.
+  assert.match(q, /first: 25,/);
 });
