@@ -57,3 +57,25 @@ export function dataAgeDays(provenance = {}, syncedAt, now = Date.now()) {
   const oldest = times.length ? Math.min(...times) : syncedAt ? Date.parse(syncedAt) : NaN;
   return Number.isNaN(oldest) ? Infinity : (now - oldest) / 86400000;
 }
+
+/**
+ * The lanes and services whose data hasn't been read in full for more than maxDays. Each is
+ * left out of alerts on its own, so one stuck source doesn't silence the rest.
+ * A lane or service with a source but no full read yet counts as stale from the first night.
+ */
+export function staleParts(provenance = {}, syncedAt, now = Date.now(), maxDays = 1.5) {
+  const out = [];
+  const age = (t) => (t ? (now - Date.parse(t)) / 86400000 : Infinity);
+  const hasTimes = Boolean(provenance.laneReadAt);
+  for (const lane of ['code', 'incidents', 'docs']) {
+    if (!provenance[lane] || provenance[lane] === 'none') continue;
+    const t = hasTimes ? provenance.laneReadAt[lane] : syncedAt;
+    const days = age(t);
+    if (days > maxDays) out.push({ key: lane, lane, days, since: t ?? null });
+  }
+  for (const [cell, t] of Object.entries(provenance.cellReadAt ?? {})) {
+    const days = age(t);
+    if (days > maxDays) out.push({ key: cell, lane: cell.split(':')[1], serviceId: cell.split(':')[0], days, since: t ?? null });
+  }
+  return out;
+}

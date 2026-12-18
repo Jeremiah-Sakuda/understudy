@@ -65,7 +65,8 @@ export function describeServiceCoverage(dataset, serviceQuery, { now, named = tr
   });
   const weakest = cov.weakestLanes.map((l) => LANE_LABELS[l].toLowerCase()).join(' and ');
   const held = cov.coverage === 0 ? 'nobody could step in' : cov.coverage === 1 ? 'only one person could step in' : `${cov.coverage} people could step in`;
-  return [`${svc.name}'s weakest lane is ${weakest}: ${held}.`, ...lines].join('\n');
+  const lanesAre = cov.weakestLanes.length > 1 ? 'weakest lanes are' : 'weakest lane is';
+  return [`${svc.name}'s ${lanesAre} ${weakest}: ${held}${cov.weakestLanes.length > 1 ? ' on each' : ''}.`, ...lines].join('\n');
 }
 
 export function describeAbsence(dataset, personQuery, { now } = {}) {
@@ -185,7 +186,7 @@ export async function createAction(payload, context) {
   const absence = { reason: payload?.reason || null, from: isoDate(payload?.from), to: isoDate(payload?.to) };
   const res = await createHandovers(
     { proposalIds: ids, personId: person?.id ?? null, projectKey: space, expectCode, absence },
-    { accountId: askerOf(context, payload), via: ' (through Rovo or MCP)' },
+    { accountId: askerOf(context, payload), via: ', through Rovo or MCP' },
   );
   if (res.stale) {
     return `The plan has changed since draft ${expectCode} (someone's work or a work item moved), so I created nothing. Draft it again to see the new plan (code ${res.code}).`;

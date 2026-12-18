@@ -295,7 +295,11 @@ function SourceNote({ overview }) {
       'jira+graph': 'Jira incidents and Teamwork Graph',
       none: 'nowhere yet',
     })[p[lane]] ?? 'nowhere yet';
-  const partial = p.partialLanes ?? [];
+  const serviceName = (id) => overview.services?.find((x) => x.id === id)?.name ?? id;
+  const partialNames = [
+    ...(p.partialLanes ?? []).map(laneName),
+    ...(p.partialCells ?? []).map((c) => `${serviceName(c.split(':')[0])} ${laneName(c.split(':')[1])}`),
+  ];
   return (
     <Stack space="space.100">
       <Text size="small" color="color.text.subtle">
@@ -308,12 +312,12 @@ function SourceNote({ overview }) {
           30 days, so the full docs history comes from the bundled copy.
         </Text>
       )}
-      {p.incomplete?.length > 0 && (
+      {(p.incomplete?.length > 0 || partialNames.length > 0) && (
         <SectionMessage appearance="warning" title="Some data is still partial">
           <Text>
-            The last read of {partial.length ? partial.map(laneName).join(', ') : 'some sources'} didn't finish, so{' '}
-            {partial.length === 1 ? 'that lane keeps' : 'those lanes keep'} the previous read's data instead of dropping. Each read picks up
-            where the last one stopped.
+            The last read of {partialNames.length ? partialNames.join(', ') : 'some sources'} didn't finish, so{' '}
+            {partialNames.length === 1 ? 'it keeps' : 'they keep'} the previous read's data instead of dropping. Each read picks up where the
+            last one stopped.
           </Text>
         </SectionMessage>
       )}
@@ -505,7 +509,8 @@ function HandoverPlan({ overview, personId: absentId, personName, absence, proje
     (silent = false) => {
       if (!silent) setPlan(null);
       setError(null);
-      call('getPlan', personId ? { personId } : {})
+      // A reload after creating items is the same plan: it doesn't add another audit entry.
+      call('getPlan', personId ? { personId, audit: !silent } : {})
       .then((res) => {
         setPlan(res.plan);
         setCode(res.code ?? null);

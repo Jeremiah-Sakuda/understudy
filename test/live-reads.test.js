@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readGraph } from '../src/backend/graph.js';
-import { graphPartialLanes } from '../src/backend/data.js';
-import { trustedDiff, dataAgeDays } from '../src/engine/index.js';
+import { graphPartialLanes, windowedJql } from '../src/backend/data.js';
+import { trustedDiff, dataAgeDays, staleParts } from '../src/engine/index.js';
 
 // A fake gateway: each saved query key serves fixed pages of 25-row-style edges.
 const tp = (id) => ({ __typename: 'ThirdPartyUser', id: `ari:tp/${id}`, name: id, email: `${id}@x.example.com`, externalId: id });
@@ -91,4 +91,48 @@ test('data age is the oldest lane read in full, so a read where everything faile
   assert.ok(dataAgeDays({ ...provenance, docs: 'none' }, fresh, now) < 0.1);
   // Older caches without per-lane times fall back to the read time.
   assert.ok(dataAgeDays({ code: 'graph' }, fresh, now) < 0.1);
+});
+
+function failingGateway(pages, failAt, code) {
+  return async (query, vars) => {
+    const i = vars.after ? Number(vars.after) : 0;
+    if (i === failAt) return { json: async () => ({ errors: [{ message: 'nope', extensions: { code } }] }) };
+    return { json: async () => ({ data: { customQuery: { edges: pages[i], pageInfo: { hasNextPage: i + 1 < pages.length, endCursor: String(i + 1) } } } }) };
+  };
+}
+
+test('a cursor the gateway rejects is dropped, so a query cannot stay partial for good', async () => {
+  const pages = [[workItem(1)], [workItem(2)]];
+  const opts = { env, only: ['WORK_ITEM_ASSIGNEES'] };
+  // Any error other than a throttle drops the progress at once: the next read starts at page 1.
+  const bad = await readGraph({ ...opts, request: failingGateway(pages, 1, 'BAD_CURSOR') });
+  assert.deepEqual(bad.progress, {});
+  // A throttle keeps the cursor once, then gives up on it if the same page fails again.
+  const t1 = await readGraph({ ...opts, request: failingGateway(pages, 1, 'PERMISSION_RATE_LIMITED') });
+  assert.equal(t1.progress.WORK_ITEMS.after, '1');
+  assert.equal(t1.progress.WORK_ITEMS.failures, 1);
+  const t2 = await readGraph({ ...opts, progress: t1.progress, request: failingGateway(pages, 1, 'PERMISSION_RATE_LIMITED') });
+  assert.deepEqual(t2.progress, {});
+});
+
+test('stale parts are named one by one: a stuck service does not silence fresh lanes', () => {
+  const now = Date.parse('2026-12-20T00:00:00Z');
+  const fresh = '2026-12-19T23:00:00Z';
+  const provenance = {
+    code: 'graph',
+    docs: 'graph',
+    incidents: 'jira',
+    laneReadAt: { code: fresh, docs: fresh, incidents: fresh },
+    cellReadAt: { 'ledger:incidents': '2026-12-15T00:00:00Z', 'payments-api:incidents': fresh, 'fraud-rules:incidents': null },
+  };
+  const stale = staleParts(provenance, fresh, now);
+  assert.deepEqual(stale.map((p) => p.key).sort(), ['fraud-rules:incidents', 'ledger:incidents']);
+  assert.equal(stale.find((p) => p.key === 'fraud-rules:incidents').days, Infinity, 'never read in full counts as stale');
+  // A first read that was already partial for a lane is stale, not fresh.
+  assert.deepEqual(staleParts({ code: 'graph', laneReadAt: { code: null } }, fresh, now).map((p) => p.key), ['code']);
+});
+
+test('incident searches are limited to the scoring window, newest first', () => {
+  assert.equal(windowedJql('project = OPS AND text ~ "ledger"'), '(project = OPS AND text ~ "ledger") AND created >= -270d ORDER BY created DESC');
+  assert.equal(windowedJql('project = OPS order by priority'), '(project = OPS) AND created >= -270d ORDER BY created DESC');
 });

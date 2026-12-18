@@ -257,9 +257,14 @@ export async function runSavedQuery(q, { budgetMs = 8000, maxPages = 40, resume 
     report.error = String(err?.message ?? err);
   }
   report.rows = Object.values(byKey).reduce((n, r) => n + r.length, 0);
-  // Where to pick up next time, including after an error: the rows already read are valid, and
-  // the next read retries from the page that failed instead of from page 1.
-  const progress = !report.complete && after ? { after, byKey } : null;
+  // Where to pick up next time. After a throttle the next read retries the page that failed. Any
+  // other error, or the same cursor failing twice, drops the progress: a cursor the gateway keeps
+  // rejecting would otherwise pin the query (and its lane) as partial for good.
+  let progress = !report.complete && after ? { after, byKey, failures: 0 } : null;
+  if (progress && report.error) {
+    const failures = resume?.after === after ? (resume.failures ?? 0) + 1 : 1;
+    progress = /RATE_LIMITED/.test(report.error) && failures < 2 ? { ...progress, failures } : null;
+  }
   return { byKey, report, progress };
 }
 

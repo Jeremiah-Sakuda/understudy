@@ -41,6 +41,8 @@ export async function loadDataset(settings, now = Date.now()) {
   if (cached?.dataset) {
     const fromGraph = rebaseDataset({ ...cached.dataset, asOf: cached.anchor }, now);
     ({ dataset, provenance } = mergeSampleWithGraph(bundled, fromGraph));
+    // A throttled read keeps the last good lanes; the page says which lanes are partial.
+    provenance = { ...provenance, partialLanes: cached.partialLanes ?? [], incomplete: cached.incomplete ?? [] };
   }
   // synthetic: the sample's history is re-dated to now on every read, so none of it can count
   // as work done after a handover item was created (see practice credit).
@@ -78,13 +80,30 @@ async function syncSample() {
       fromGraph = { ...kept, people: [...fromGraph.people, ...(previous.dataset.people ?? []).filter((p) => !ids.has(p.id))] };
     }
   }
-  const syncedAt = await saveCachedDataset(SAMPLE_GRAPH, { anchor: ingest.anchor, dataset: fromGraph, reports });
+  const keptFromBefore = Boolean(previous?.dataset && previous.anchor === ingest.anchor);
+  const syncedAt = await saveCachedDataset(SAMPLE_GRAPH, {
+    anchor: ingest.anchor,
+    dataset: fromGraph,
+    reports,
+    partialLanes: partial,
+    incomplete: reports.filter((r) => !r.complete).map((r) => r.name),
+    keptFromBefore,
+  });
   return {
     synced: true,
     syncedAt,
     reports,
     counts: { pullRequests: fromGraph.pullRequests.length, incidents: fromGraph.incidents.length, pages: fromGraph.pages.length },
   };
+}
+
+/**
+ * A service's incident JQL, limited to the scoring window (270 days: older work weighs under 5%)
+ * and newest first, so the 300-issue cap drops only the oldest incidents.
+ */
+export function windowedJql(jql) {
+  const where = String(jql).replace(/\border\s+by\b[\s\S]*$/i, '').trim();
+  return `(${where}) AND created >= -270d ORDER BY created DESC`;
 }
 
 /** Lanes whose graph query (by report name) didn't finish. Jira reports are per service, not here. */
@@ -121,15 +140,16 @@ async function syncLive(settings) {
       .map(async (s) => {
         const name = `Jira incidents: ${s.id}`;
         try {
-          const res = await Promise.race([searchIncidents(s.incidentJql), timeout]);
+          const res = await Promise.race([searchIncidents(windowedJql(s.incidentJql)), timeout]);
           if (res === 'timeout') {
             reports.push({ name, rows: 0, skipped: true, error: 'Out of time; read again next time' });
             partialCells.push(`${s.id}:incidents`);
             return;
           }
+          // The search is the newest incidents in the scoring window, so hitting the cap only
+          // drops the oldest, lowest-weight ones: that is a complete read, not a partial one.
           issuesByService[s.id] = res.issues;
-          reports.push({ name, rows: res.issues.length, complete: !res.capped });
-          if (res.capped) partialCells.push(`${s.id}:incidents`);
+          reports.push({ name, rows: res.issues.length, complete: true, note: res.capped ? 'newest 300' : null });
         } catch (err) {
           reports.push({ name, rows: 0, error: String(err.message ?? err) });
           partialCells.push(`${s.id}:incidents`);
@@ -167,7 +187,7 @@ async function syncLive(settings) {
   if (previous) {
     let kept = keepLanes(dataset, previous, partialLanes);
     const cellServices = new Set(partialCells.map((c) => c.split(':')[0]));
-    if (cellServices.size && !partialLanes.includes('incidents')) {
+    if (cellServices.size) {
       kept = {
         ...kept,
         incidents: [
@@ -186,7 +206,18 @@ async function syncLive(settings) {
   const nowIso = new Date().toISOString();
   const prevReadAt = before?.provenance?.laneReadAt ?? {};
   const laneReadAt = Object.fromEntries(
-    ['code', 'docs', 'incidents'].map((l) => [l, partialLanes.includes(l) ? prevReadAt[l] ?? before?.syncedAt ?? null : nowIso]),
+    ['code', 'docs', 'incidents'].map((l) => [l, partialLanes.includes(l) ? prevReadAt[l] ?? null : nowIso]),
+  );
+  // Each service with its own incident JQL has its own read time, so one that fails every night
+  // ages and is named, rather than being skipped quietly forever.
+  const prevCellReadAt = before?.provenance?.cellReadAt ?? {};
+  const cellReadAt = Object.fromEntries(
+    services
+      .filter((s) => s.incidentJql)
+      .map((s) => {
+        const cell = `${s.id}:incidents`;
+        return [cell, partialCells.includes(cell) ? prevCellReadAt[cell] ?? null : nowIso];
+      }),
   );
   const provenance = {
     code: dataset.pullRequests.length ? 'graph' : 'none',
@@ -196,6 +227,7 @@ async function syncLive(settings) {
     partialLanes,
     partialCells,
     laneReadAt,
+    cellReadAt,
   };
   const syncedAt = await saveCachedDataset(LIVE, { dataset, provenance, reports });
   return { synced: true, syncedAt, reports, provenance };

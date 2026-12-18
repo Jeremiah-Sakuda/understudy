@@ -5,5 +5,5 @@ export { evidenceFor } from './evidence.js';
 export { simulateAbsence, soleEditorPages, withoutPerson } from './whatif.js';
 export { suggestReviewers } from './reviewers.js';
 export { planHandovers } from './handover.js';
-export { toSnapshot, diffSnapshots, trustedDiff, dataAgeDays } from './snapshot.js';
+export { toSnapshot, diffSnapshots, trustedDiff, dataAgeDays, staleParts } from './snapshot.js';
 export { rebaseDataset } from './rebase.js';

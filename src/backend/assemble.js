@@ -130,7 +130,8 @@ const RESOLVED = /^(done|resolved|closed|complete(d)?|fixed)$/i;
 
 /** A service named as a whole word in the title ("api" doesn't match "payments-api-v2 rollout"). */
 function serviceFromTitle(title, services) {
-  const words = (title ?? '').toLowerCase().split(/[^a-z0-9-]+/);
+  // Ids may hold letters, digits, '-', '_' and '.'; a trailing '.' is sentence punctuation.
+  const words = (title ?? '').toLowerCase().split(/[^a-z0-9._-]+/).map((w) => w.replace(/\.+$/, ''));
   return services.find((s) => words.includes(s.id.toLowerCase()))?.id ?? null;
 }
 /** Jira search results (one JQL per service) -> incidents. Assignee counts at open and resolve. */
