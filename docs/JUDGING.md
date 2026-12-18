@@ -305,3 +305,45 @@ Every round-5 finding was confirmed fixed. The gains are shrinking (+0.16, +0.10
   - "ledger's weakest lanes are code and docs: only one person could step in on each."
   - The partial-data warning names services.
 - **Tests:** 61, adding cursor rejection and throttle retries, stale parts by service, and the windowed JQL.
+
+## Round 7, commit 82073bd: scores stable
+
+| Judge | Tech | Design | Impact | Innovation | Presentation | Mean |
+|---|---|---|---|---|---|---|
+| 1 | 9.1 | 7.9 | 7.7 | 7.5 | 8.0 | 8.0 |
+| 2 | 8.7 | 7.9 | 8.0 | 7.5 | 8.3 | 8.1 |
+| 3 | 8.6 | 8.2 | 7.9 | 7.4 | 8.1 | 8.0 |
+| **Panel** | **8.80** | **8.00** | **7.87** | **7.47** | **8.13** | **8.05** (+0.04) |
+
+Bonus competitiveness (panel average): Teamwork Graph 8.8, Agents 8.1, MCP 7.3, Marketplace 6.3.
+
+The gain fell below 0.05, so the loop stops here. Across rounds 4 to 7 on the integrated product the panel went 7.83, 7.93, 8.01, 8.05. Each round's findings were edge cases in the previous round's fixes. Quality of the Idea held at 7.47 for four rounds: it reflects the concept, which code changes don't move.
+
+Every round-6 finding was confirmed fixed. Round 7 raised:
+
+- **All three judges:** the page's handover plan took an `audit` flag from the browser, so a caller could plan an absence without a log entry.
+- **Judges 1 and 2:**
+  - Throttles counted toward dropping a cursor, so a long throttle could restart a large query forever.
+  - Throttles reported only in the message weren't recognized.
+  - A partial graph incidents read could replace fresh Jira incidents.
+  - A JQL that was only an ORDER BY became invalid.
+- **Judge 2:** the sample-mode partial warning could name a lane that was showing the bundled copy.
+- **Judge 3:**
+  - The Settings alerts text still described skipping the whole check.
+  - The comment said "over a day" instead of a day and a half.
+  - Lane-wide stale parts read as a bare key.
+
+### Changes after round 7
+
+- **Audit:** the browser no longer decides. Every plan for a person is logged, and the server folds a repeat (the same person, by the same account, within ten minutes of planning or creating) into a time refresh.
+- **Throttles** never drop a cursor: the rows read so far are kept and the next read retries the same page, however long the throttle lasts. They're detected with `isRateLimited`, in the code or the message. Any other error drops the progress.
+- **Incidents** carry over per source:
+  - Services read from Jira keep their fresh incidents unless their own search failed.
+  - Only graph-fed services fall back to the previous graph read.
+- **Sample mode:** only lanes shown from the graph can be called partial.
+- **Copy:**
+  - A filter-less JQL becomes the window alone.
+  - Settings says stale lanes and services are left out and named while the rest are still checked.
+  - The comment says "a day and a half" and "code, all services".
+
+Checked on the dev site after deploying (2.17.0): the throttle had lifted, and code and incidents were read from Teamwork Graph again. Maya's leave still gives the same four gaps and three runbooks, with incident credit now limited to resolved incidents.
