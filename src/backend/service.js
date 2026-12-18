@@ -170,7 +170,7 @@ function hasRealWorkSince(dataset, h) {
 }
 
 /**
- * The work behind one cell. With what-if off, the admin has chosen not to name individuals,
+ * The work behind one cell. With absence planning off, the admin has chosen not to name individuals,
  * so the evidence shows the work and the roles but not who did it.
  */
 export async function getEvidence({ serviceId, lane }) {
@@ -186,7 +186,7 @@ export async function getEvidence({ serviceId, lane }) {
 }
 
 async function requireWhatIf(settings) {
-  if (!settings.whatIfEnabled) throw new Error('An admin has turned off what-if for this site.');
+  if (!settings.whatIfEnabled) throw new Error('An admin has turned off absence planning for this site.');
 }
 
 const shortDate = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -408,20 +408,29 @@ export async function getIssueHandover({ issueId }) {
 export async function updateSettings(patch) {
   const allowed = {};
   if ('projectKey' in patch) allowed.projectKey = patch.projectKey || null;
-  const adminKeys = ['mode', 'whatIfEnabled', 'serviceMap', 'alertsEnabled'];
-  if (adminKeys.some((k) => k in patch)) {
-    if (!(await isJiraAdmin())) throw new Error('Only a Jira admin can change this setting.');
+  // Where alerts go is an admin's choice: anyone may change the default space for handovers,
+  // but that must not move the alerts or create the watch item as them.
+  const adminKeys = ['mode', 'whatIfEnabled', 'serviceMap', 'alertsEnabled', 'alertProjectKey'];
+  const needsAdmin = adminKeys.some((k) => k in patch);
+  const admin = needsAdmin ? await isJiraAdmin() : 'projectKey' in patch ? await isJiraAdmin().catch(() => false) : false;
+  if (needsAdmin) {
+    if (!admin) throw new Error('Only a Jira admin can change this setting.');
     if ('mode' in patch) allowed.mode = patch.mode === 'live' ? 'live' : 'sample';
     if ('whatIfEnabled' in patch) allowed.whatIfEnabled = Boolean(patch.whatIfEnabled);
     if ('serviceMap' in patch) allowed.serviceMap = validateServiceMap(patch.serviceMap);
     if ('alertsEnabled' in patch) allowed.alertsEnabled = Boolean(patch.alertsEnabled);
+    if ('alertProjectKey' in patch) allowed.alertProjectKey = patch.alertProjectKey || null;
   }
+  const before = await getSettings();
+  // An admin's first default space is also where alerts go, until an admin picks another.
+  if (admin && allowed.projectKey && !before.alertProjectKey && !('alertProjectKey' in allowed)) allowed.alertProjectKey = allowed.projectKey;
+  if ('alertProjectKey' in allowed && allowed.alertProjectKey !== before.alertProjectKey) allowed.watchIssueKey = null;
   let settings = await saveSettings(allowed);
-  // Create the coverage watch item now, as the person who set this up, so the nightly job
+  // Create the coverage watch item now, as the admin who set this up, so the nightly job
   // (which runs as the app) only has to comment on it.
-  if (settings.alertsEnabled && settings.projectKey && !settings.watchIssueKey && ('alertsEnabled' in allowed || 'projectKey' in allowed)) {
+  if (admin && settings.alertsEnabled !== false && settings.alertProjectKey && !settings.watchIssueKey) {
     try {
-      settings = await saveSettings({ watchIssueKey: await createWatchIssue(settings.projectKey, { asUser: true }), alertError: null });
+      settings = await saveSettings({ watchIssueKey: await createWatchIssue(settings.alertProjectKey, { asUser: true }), alertError: null });
     } catch (err) {
       settings = await saveSettings({ alertError: `Couldn't create the coverage watch item: ${String(err.message ?? err).slice(0, 200)}` });
     }
@@ -525,33 +534,66 @@ export function alertLines(changes, services) {
  * Nightly: when a lane drops to one person or nobody, comment on the coverage watch work item
  * (created on first use in the default space). Managers watch that item to get the alert.
  */
-export async function postCoverageAlerts() {
+export async function postCoverageAlerts(now = Date.now()) {
   const settings = await getSettings();
-  if (!settings.alertsEnabled || !settings.projectKey) return { posted: false };
-  const { dataset } = await loadDataset(settings);
+  const space = settings.alertProjectKey ?? null;
+  if (settings.alertsEnabled === false || (!space && !settings.watchIssueKey)) return { posted: false };
+  const { dataset, provenance = {}, syncedAt } = await loadDataset(settings);
+
+  const post = async (lines) => {
+    let key = settings.watchIssueKey;
+    if (!key || !(await addComment(key, lines))) {
+      if (!space) throw new Error('No alert space is set');
+      key = await createWatchIssue(space);
+      await addComment(key, lines);
+    }
+    return key;
+  };
+  const fail = async (err) => {
+    const message = `Last night's alert couldn't be posted: ${String(err.message ?? err).slice(0, 200)}`;
+    await saveSettings({ alertError: message });
+    return { posted: false, error: message };
+  };
+
+  // Live data is read as a person (the graph needs a user), so it only refreshes when someone
+  // opens Understudy. Old data would decay into false drops: say it is old once, and wait.
+  if (settings.mode === 'live') {
+    const days = syncedAt ? (now - Date.parse(syncedAt)) / 86400000 : Infinity;
+    if (days > 1.5) {
+      if (!syncedAt || settings.staleNoticeFor === syncedAt) return { posted: false, stale: true };
+      try {
+        const key = await post([
+          `Understudy's data was last read ${Math.floor(days)} days ago, so tonight's check was skipped rather than report drops that may not be real.`,
+          'Open Understudy in Jira to read the latest data; checks resume the next night.',
+        ]);
+        await saveSettings({ staleNoticeFor: syncedAt, watchIssueKey: key, alertError: null });
+        return { posted: true, stale: true, issueKey: key };
+      } catch (err) {
+        return fail(err);
+      }
+    }
+  }
+
   // Compare with what the last alert run saw, not the latest snapshot: page loads and issue
   // events also take snapshots, and a drop they record first must still be alerted.
   // The first run only records a baseline. The baseline moves on only after a successful post,
   // so a failed post is retried the next night instead of being lost.
   const current = toSnapshot(computeCoverage(dataset));
   const baseline = settings.alertBaseline?.mode === settings.mode ? settings.alertBaseline.snapshot : null;
-  const lines = alertLines(diffSnapshots(baseline, current), dataset.services);
+  // A lane whose last read was partial, or that has no source at all, can't be trusted to have dropped.
+  const untrusted = new Set([...(provenance.partialLanes ?? []), ...['code', 'incidents', 'docs'].filter((l) => provenance[l] === 'none')]);
+  const changes = diffSnapshots(baseline, current).filter((c) => !untrusted.has(c.lane));
+  const lines = alertLines(changes, dataset.services);
   const advance = (extra = {}) => saveSettings({ alertBaseline: { mode: settings.mode, snapshot: current }, alertError: null, ...extra });
   if (!lines.length) {
     await advance();
     return { posted: false };
   }
   try {
-    let key = settings.watchIssueKey;
-    if (!key || !(await addComment(key, lines))) {
-      key = await createWatchIssue(settings.projectKey);
-      await addComment(key, lines);
-    }
+    const key = await post(lines);
     await advance({ watchIssueKey: key });
     return { posted: true, issueKey: key, lines };
   } catch (err) {
-    const message = `Last night's alert couldn't be posted: ${String(err.message ?? err).slice(0, 200)}`;
-    await saveSettings({ alertError: message });
-    return { posted: false, error: message };
+    return fail(err);
   }
 }

@@ -46,7 +46,7 @@ it lists every current gap.
    which Jira space to use if you don't know it, and get an explicit yes before calling it.
    Pass the draft code from the draft: if the plan changed in between, nothing is created and
    you should show the new draft. Then list the work item keys it returns.
-4. If a tool says an admin has turned off what-if, tell the user, and don't try to work around it.
+4. If a tool says an admin has turned off absence planning, tell the user, and don't try to work around it.
 5. Quote the tool's sentences plainly. Don't add risk scores or percentages they don't contain.
 
 ## Examples

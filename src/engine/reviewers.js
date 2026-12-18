@@ -29,7 +29,7 @@ export function suggestReviewers(dataset, serviceId, { now, scoring, exclude = [
     .map((p) => {
       const inLane = weightIn('code', p.id);
       const nearby = LANES.filter((l) => l !== 'code').reduce((n, l) => n + weightIn(l, p.id), 0);
-      return { p, inLane, score: inLane + 0.25 * nearby };
+      return { p, inLane, nearby, score: inLane + 0.25 * nearby };
     })
     .sort((a, b) => b.score - a.score || a.p.name.localeCompare(b.p.name))[0];
 
@@ -43,6 +43,7 @@ export function suggestReviewers(dataset, serviceId, { now, scoring, exclude = [
       ? {
           personId: learner.p.id,
           name: learner.p.name,
+          noExposure: learner.inLane === 0 && learner.nearby === 0,
           reviewsToQualify: Math.max(1, Math.ceil(lane.threshold - learner.inLane)),
         }
       : null,

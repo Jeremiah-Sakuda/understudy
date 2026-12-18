@@ -87,7 +87,7 @@ export const connectorChange = onConnectionChange;
 
 // ---------------------------------------------------------------- Rovo actions (FR-10)
 export const agentCoverage = (payload) => coverageAction(payload);
-export const agentAbsence = (payload) => absenceAction(payload);
-export const agentHandover = (payload) => handoverAction(payload);
-export const agentCreate = (payload) => createAction(payload);
-export const agentReviewers = (payload) => reviewersAction(payload);
+export const agentAbsence = (payload, context) => absenceAction(payload, context);
+export const agentHandover = (payload, context) => handoverAction(payload, context);
+export const agentCreate = (payload, context) => createAction(payload, context);
+export const agentReviewers = (payload, context) => reviewersAction(payload, context);

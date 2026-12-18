@@ -121,7 +121,7 @@ export function planHandovers(dataset, opts = {}) {
         const nearby = LANES.filter((l) => l !== gap.lane).reduce((sum, l) => sum + weightIn(sAfter, l, p.id), 0);
         const assigned = load.get(p.id) ?? 0;
         const score = inLane + 0.25 * nearby - 0.75 * assigned - (assigned >= maxPerCandidate ? 100 : 0);
-        return { person: p, inLane, score };
+        return { person: p, inLane, nearby, score };
       })
       .sort((a, b) => b.score - a.score || a.person.name.localeCompare(b.person.name));
 
@@ -140,7 +140,9 @@ export function planHandovers(dataset, opts = {}) {
       before: gap.before,
       after: gap.after,
       task: describeTask({ dataset, gap, mentorName, contributions, now, solePages }),
-      candidate: pick ? { personId: pick.person.id, name: pick.person.name } : null,
+      // noExposure: nobody eligible has touched this service, so the pick is only a default
+      // (alphabetical among the least loaded). The UI says so and invites a choice.
+      candidate: pick ? { personId: pick.person.id, name: pick.person.name, noExposure: pick.inLane === 0 && pick.nearby === 0 } : null,
       mentor: mentorId ? { personId: mentorId, name: mentorName } : null,
       pendingIssueKey: pending?.issueKey ?? null,
       projected: reaches ? gap.after + 1 : gap.after,

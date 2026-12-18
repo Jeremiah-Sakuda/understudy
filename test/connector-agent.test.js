@@ -51,7 +51,7 @@ test('the agent answers the demo questions from the same engine', () => {
   assert.doesNotMatch(ledger, /\d\.\d/, 'no weights in agent answers');
 
   const absence = describeAbsence(fernhill, 'Maya', { now: NOW });
-  assert.match(absence, /payments-api incidents would go from 1 to 0/);
+  assert.match(absence, /payments-api incidents would go from one person to nobody/);
   assert.match(absence, /Payments API runbook/);
 
   const draft = describeHandover(fernhill, 'Maya Lindqvist', { now: NOW });
@@ -122,4 +122,20 @@ test('reviewers spread the load: the person a service leans on is not asked when
   const r = suggestReviewers(fernhill, 'payments-api', { now });
   assert.equal(r.available, 4);
   assert.notEqual(r.experts[0].personId, 'fh-maya');
+});
+
+test('a handover pick nobody has worked near is flagged as a default, not a recommendation', async () => {
+  const { planHandovers } = await import('../src/engine/index.js');
+  const ds = {
+    asOf: '2026-12-18T00:00:00Z',
+    people: [{ id: 'a', name: 'Ana' }, { id: 'b', name: 'Bo' }],
+    services: [{ id: 's', name: 'svc' }],
+    pullRequests: [],
+    incidents: [],
+    pages: [],
+    handovers: [],
+  };
+  const plan = planHandovers(ds, { now: Date.parse('2026-12-18T00:00:00Z') });
+  assert.ok(plan.length > 0);
+  assert.ok(plan.every((p) => p.candidate?.noExposure), 'with no history at all, every pick is only a default');
 });

@@ -81,7 +81,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
   projectKey: null,
   serviceMap: null, // live mode: [{ id, name, repos[], incidentJql, confluenceSpaces[] }]
   alertsEnabled: true, // nightly: comment on a "coverage watch" work item when a lane drops to one or nobody
+  alertProjectKey: null, // where alerts go; only an admin sets it
   watchIssueKey: null,
+  staleNoticeFor: null, // live mode: the read the last "data is old" notice was about
   alertBaseline: null, // the snapshot the last alert run compared against
   alertError: null, // why the last alert couldn't be posted, shown in Settings
 });
@@ -182,7 +184,7 @@ export async function saveCachedDataset(name, body) {
 }
 
 // ---------------------------------------------------------------- audit (privacy)
-/** Who ran a what-if about whom, so admins can see how the feature is used. Keeps 500 rows. */
+/** Who planned whose absence, so admins can see how the feature is used. Keeps 500 rows. */
 export async function addAudit({ accountId, action, subject, sameAs }) {
   if (sameAs) {
     // The same person adjusting the same plan within ten minutes: update that entry.

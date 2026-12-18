@@ -583,7 +583,10 @@ function HandoverPlan({ overview, personId: absentId, personName, absence, proje
         key: 'who',
         content: (
           <Stack space="space.050">
-            <Text>{p.candidate ? p.candidate.name : 'No one yet'}</Text>
+            <Text>
+              {p.candidate ? p.candidate.name : 'No one yet'}
+              {p.candidate?.noExposure ? ' (a default: nobody has worked here yet)' : ''}
+            </Text>
             {p.mentor && <Text>with {p.mentor.name}</Text>}
           </Stack>
         ),
@@ -931,17 +934,25 @@ function Settings({ onChanged }) {
           isDisabled={!isAdmin || saving}
           onChange={() => save({ alertsEnabled: settings.alertsEnabled === false })}
         />
+        <Label labelFor="settings-alert-project">Alert space (an admin chooses it)</Label>
+        <Select
+          inputId="settings-alert-project"
+          isDisabled={!isAdmin || saving}
+          options={projectOptions}
+          value={projectOptions.find((o) => o.value === settings.alertProjectKey) ?? null}
+          placeholder={isAdmin ? 'Choose a space' : 'Not set yet'}
+          onChange={(o) => save({ alertProjectKey: o?.value ?? null })}
+        />
         <Text>
-          Each night Understudy checks for drops and comments on one "Understudy coverage watch" work item in the default space. Watch
-          that item to get the alerts by email.
-          {settings.watchIssueKey ? ' ' : ''}
+          Each night Understudy checks for drops and comments on one "Understudy coverage watch" work item in this space. Watch that item
+          to get the alerts by email. Lanes whose last read was partial are left out, and on live data that hasn't been read for a day and a
+          half the check says so instead of reporting drops.
         </Text>
         {settings.watchIssueKey && <Inline>{issueLink(settings.watchIssueKey)}</Inline>}
-        {!settings.projectKey && <Text size="small">Choose a default Jira space above to turn alerts on.</Text>}
         {settings.alertError && (
           <SectionMessage appearance="warning" title="Alerts need attention">
             <Text>
-              {settings.alertError} Check that Understudy can create work items and add comments in the default space.
+              {settings.alertError} Check that Understudy can create work items and add comments in the alert space.
             </Text>
           </SectionMessage>
         )}
