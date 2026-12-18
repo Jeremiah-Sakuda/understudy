@@ -1,0 +1,66 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { GRAPH_QUERIES, rowsFromColumns, resultKeys, customQueryFor } from '../src/backend/graph.js';
+
+// Shapes copied from the Query Builder's JSON view on the demo site (Dec 18).
+const tp = (externalId, name) => ({
+  __typename: 'ThirdPartyUser',
+  id: `ari:cloud:identity::third-party-user/site/tp:${externalId}`,
+  name,
+  email: `${externalId}@fernhill.example.com`,
+  externalId,
+});
+const node = (data) => ({ id: `ari:cloud:graph::thing/${data.externalId ?? data.thirdPartyId}`, data });
+
+test('a relationship query pairs u with x', () => {
+  const out = rowsFromColumns('PR_AUTHORS', GRAPH_QUERIES.PR_AUTHORS, {
+    u: node(tp('fh-maya', 'Maya Lindqvist')),
+    x: node({ __typename: 'ExternalPullRequest', thirdPartyId: 'pr-1', title: 'Fix', url: 'https://code.fernhill.example/payments-api/pull/1' }),
+  });
+  assert.equal(out.PR_AUTHORS.length, 1);
+  assert.equal(out.PR_AUTHORS[0].person.personId, 'fh-maya');
+  assert.equal(out.PR_AUTHORS[0].artifact.id, 'pr-1');
+});
+
+test('the documents query fills creators and editors from fields, once per person', () => {
+  const maya = tp('fh-maya', 'Maya Lindqvist');
+  const aiko = tp('fh-aiko', 'Aiko Tanaka');
+  const out = rowsFromColumns('DOCUMENTS', GRAPH_QUERIES.DOCUMENTS, {
+    x: node({ __typename: 'ExternalDocument', externalId: 'page-02', title: 'Payments architecture', url: 'https://wiki.fernhill.example/payments-api/x', author: maya, lastEditor: aiko, collaborators: [maya, aiko] }),
+  });
+  assert.deepEqual(out.DOC_CREATORS.map((r) => r.person.personId), ['fh-maya']);
+  assert.deepEqual(out.DOC_EDITORS.map((r) => r.person.personId), ['fh-aiko', 'fh-maya']);
+  assert.equal(out.DOC_EDITORS[0].artifact.id, 'page-02');
+});
+
+test('the work-items query reads the assignee and keeps the subtype', () => {
+  const out = rowsFromColumns('WORK_ITEMS', GRAPH_QUERIES.WORK_ITEMS, {
+    x: node({ __typename: 'ExternalWorkItem', externalId: 'inc-inc-fr01', displayName: 'INC-FR01 Merchant risk tier import failed', subtype: 'INCIDENT', assignee: tp('fh-chloe', 'Chloe Martin'), workItemProject: { id: 'fraud-rules' } }),
+  });
+  assert.equal(out.WORK_ITEM_ASSIGNEES[0].person.personId, 'fh-chloe');
+  assert.equal(out.WORK_ITEM_ASSIGNEES[0].artifact.subtype, 'INCIDENT');
+});
+
+test('reviewers come from the reviewers field; Atlassian users keep their account ID', () => {
+  const out = rowsFromColumns('PR_REVIEWERS', GRAPH_QUERIES.PR_REVIEWERS, {
+    x: node({
+      __typename: 'ExternalPullRequest',
+      thirdPartyId: 'pr-2',
+      reviewers: [
+        { approvalStatus: 'APPROVED', user: tp('fh-ben', 'Ben Okafor') },
+        { approvalStatus: 'APPROVED', user: { __typename: 'AtlassianUser', id: 'ari:cloud:identity::user/712020:abc', accountId: '712020:abc', name: 'Dana' } },
+        { approvalStatus: 'APPROVED', user: null },
+      ],
+    }),
+  });
+  assert.deepEqual(out.PR_REVIEWERS.map((r) => [r.person.personId, r.person.kind]), [['fh-ben', 'external'], ['712020:abc', 'atlassian']]);
+});
+
+test('every lane the sync asks for is produced by some query, and each query gets its own selection', () => {
+  const keys = Object.entries(GRAPH_QUERIES).flatMap(([n, q]) => resultKeys(n, q));
+  for (const k of ['PR_AUTHORS', 'PR_AUTHORS_ATLASSIAN', 'PR_REVIEWERS', 'DOC_CREATORS', 'DOC_EDITORS', 'CONFLUENCE_CONTRIBUTORS', 'WORK_ITEM_ASSIGNEES']) {
+    assert.ok(keys.includes(k), `${k} is produced`);
+  }
+  assert.match(customQueryFor(GRAPH_QUERIES.PR_REVIEWERS.fields), /reviewers \{ approvalStatus user/);
+  assert.doesNotMatch(customQueryFor(GRAPH_QUERIES.DOCUMENTS.fields), /reviewers/);
+});

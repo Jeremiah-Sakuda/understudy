@@ -12,8 +12,53 @@ import api from '@forge/api';
  * Calls always run as the current user (Forge cannot read the graph as the app), so these
  * are only called from resolvers and Rovo actions, never from scheduled or event triggers.
  *
- * Each query returns two node columns, u (a person) and x (an artifact).
+ * Two shapes of query. A relationship query returns two node columns, u (a person) and
+ * x (an artifact). An object query returns only x, and `emit` reads the people out of the
+ * object's own fields: for external data, reviewers, document editors and work-item
+ * assignees are fields, not graph relationships (checked in the Query Builder, Dec 18).
+ * `emit` maps each result key to a function returning the users for that key.
  */
+const USER = `__typename
+  ... on AtlassianUser { id accountId name email }
+  ... on ThirdPartyUser { id name email externalId }`;
+
+const NODE_FIELDS = `
+  __typename
+  ... on AtlassianUser { id accountId name email }
+  ... on ThirdPartyUser { id externalId name email }
+  ... on ExternalPullRequest { displayName title url createdAt lastUpdatedAt status thirdPartyId repositoryId }
+  ... on ExternalDocument { displayName title url createdAt lastUpdatedAt externalId type }
+  ... on ExternalWorkItem { displayName url createdAt lastUpdatedAt status subtype externalId }
+  ... on ConfluencePage { title webUrl createdAt lastUpdatedAt }
+`;
+
+const PR_REVIEWER_FIELDS = `
+  __typename
+  ... on ExternalPullRequest {
+    displayName title url createdAt lastUpdatedAt status thirdPartyId repositoryId
+    reviewers { approvalStatus user { ${USER} } }
+  }
+`;
+
+const DOCUMENT_FIELDS = `
+  __typename
+  ... on ExternalDocument {
+    displayName title url createdAt lastUpdatedAt externalId type
+    author { ${USER} }
+    lastEditor { ${USER} }
+    collaborators { ${USER} }
+  }
+`;
+
+const WORK_ITEM_FIELDS = `
+  __typename
+  ... on ExternalWorkItem {
+    displayName url createdAt lastUpdatedAt status subtype externalId
+    workItemProject { id }
+    assignee { ${USER} }
+  }
+`;
+
 export const GRAPH_QUERIES = {
   PR_AUTHORS: {
     env: 'TWG_Q_PR_AUTHORS',
@@ -31,19 +76,20 @@ export const GRAPH_QUERIES = {
     env: 'TWG_Q_PR_REVIEWERS',
     lane: 'code',
     role: 'pr_reviewed',
-    cypher: 'MATCH (u)-[:atlassian_user_reviewed_pull_requests]->(x:ExternalPullRequest) RETURN u, x',
+    cypher: 'MATCH (x:ExternalPullRequest) RETURN x',
+    fields: PR_REVIEWER_FIELDS,
+    emit: { PR_REVIEWERS: (d) => (d.reviewers ?? []).map((r) => r?.user) },
   },
-  DOC_CREATORS: {
-    env: 'TWG_Q_DOC_CREATORS',
+  DOCUMENTS: {
+    env: 'TWG_Q_DOCUMENTS',
     lane: 'docs',
-    role: 'page_created',
-    cypher: 'MATCH (u)-[:atlassian_user_created_documents]->(x:ExternalDocument) RETURN u, x',
-  },
-  DOC_EDITORS: {
-    env: 'TWG_Q_DOC_EDITORS',
-    lane: 'docs',
-    role: 'page_edited',
-    cypher: 'MATCH (u)-[:atlassian_user_updated_documents]->(x:ExternalDocument) RETURN u, x',
+    role: 'page_created, page_edited',
+    cypher: 'MATCH (x:ExternalDocument) RETURN x',
+    fields: DOCUMENT_FIELDS,
+    emit: {
+      DOC_CREATORS: (d) => [d.author],
+      DOC_EDITORS: (d) => [d.lastEditor, ...(d.collaborators ?? [])],
+    },
   },
   CONFLUENCE_CONTRIBUTORS: {
     env: 'TWG_Q_CONFLUENCE_CONTRIBUTORS',
@@ -51,33 +97,30 @@ export const GRAPH_QUERIES = {
     role: 'page_edited',
     cypher: 'MATCH (u:AtlassianUser)-[:atlassian_user_contributed_to_confluence_page]->(x:ConfluencePage) RETURN u, x',
   },
-  WORK_ITEM_ASSIGNEES: {
-    env: 'TWG_Q_WORK_ITEM_ASSIGNEES',
+  WORK_ITEMS: {
+    env: 'TWG_Q_WORK_ITEMS',
     lane: 'incidents',
     role: 'incident_assigned',
-    cypher: 'MATCH (u)-[:atlassian_user_assigned_work_items]->(x:ExternalWorkItem) RETURN u, x',
+    cypher: 'MATCH (x:ExternalWorkItem) RETURN x',
+    fields: WORK_ITEM_FIELDS,
+    emit: { WORK_ITEM_ASSIGNEES: (d) => [d.assignee] },
   },
 };
 
-const NODE_FIELDS = `
-  __typename
-  ... on ThirdPartyUser { externalId name email }
-  ... on ExternalPullRequest { displayName title url createdAt lastUpdatedAt status thirdPartyId repositoryId }
-  ... on ExternalDocument { displayName title url createdAt lastUpdatedAt externalId type }
-  ... on ExternalWorkItem { displayName url createdAt lastUpdatedAt status subtype externalId }
-  ... on ConfluencePage { title webUrl createdAt lastUpdatedAt }
-`;
+/** The result keys a query fills: its emit keys, or its own name. */
+export const resultKeys = (name, q) => (q.emit ? Object.keys(q.emit) : [name]);
 
-export const CUSTOM_QUERY = `
+export function customQueryFor(fields = NODE_FIELDS) {
+  return `
 query UnderstudyCustomQuery($queryKey: String!, $queryParams: CypherRequestParams, $after: String) {
-  customQuery(queryKey: $queryKey, queryParams: $queryParams, first: 25, after: $after) {
+  customQuery(queryKey: $queryKey, queryParams: $queryParams, first: 100, after: $after) {
     edges {
       node {
         columns {
           key
           value {
             __typename
-            ... on CypherQueryResultNode { id data { ${NODE_FIELDS} } }
+            ... on CypherQueryResultNode { id data { ${fields} } }
           }
         }
       }
@@ -85,6 +128,9 @@ query UnderstudyCustomQuery($queryKey: String!, $queryParams: CypherRequestParam
     pageInfo { hasNextPage endCursor }
   }
 }`;
+}
+
+export const CUSTOM_QUERY = customQueryFor();
 
 export function configuredQueries(env = process.env) {
   return Object.entries(GRAPH_QUERIES)
@@ -105,7 +151,7 @@ export function readPerson(col) {
   if (d.__typename === 'ThirdPartyUser' || d.externalId) {
     return { personId: d.externalId ?? col.id, name: d.name ?? null, email: d.email ?? null, kind: 'external' };
   }
-  const accountId = accountIdFromAri(col.id);
+  const accountId = d.accountId ?? accountIdFromAri(col.id);
   return { personId: accountId ?? col.id, name: d.name ?? null, email: d.email ?? null, kind: 'atlassian' };
 }
 
@@ -126,18 +172,48 @@ export function readArtifact(col) {
   };
 }
 
+/** A user object read from a field (author, assignee, reviewer) to a person. */
+export const readUser = (u) => (u ? readPerson({ id: u.id, data: u }) : null);
+
 /**
- * Runs one saved query to the end (or until the budget runs out) and returns
- * [{ person, artifact }] rows plus what happened, for the data-sources panel.
+ * One result row's columns to { key: [{ person, artifact }] }. Relationship queries pair
+ * u with x; object queries pair x with each user their emit functions find.
+ */
+export function rowsFromColumns(name, q, cols) {
+  const artifact = readArtifact(cols.x);
+  if (!artifact) return {};
+  if (!q.emit) {
+    const person = readPerson(cols.u);
+    return person ? { [name]: [{ person, artifact }] } : {};
+  }
+  const out = {};
+  const d = cols.x?.data ?? {};
+  for (const [key, pick] of Object.entries(q.emit)) {
+    const seen = new Set();
+    out[key] = [];
+    for (const u of pick(d) ?? []) {
+      const person = readUser(u);
+      if (!person?.personId || seen.has(person.personId)) continue;
+      seen.add(person.personId);
+      out[key].push({ person, artifact });
+    }
+  }
+  return out;
+}
+
+/**
+ * Runs one saved query to the end (or until the budget runs out) and returns its rows by
+ * result key, plus what happened, for the data-sources panel.
  */
 export async function runSavedQuery(q, { budgetMs = 8000, maxPages = 40 } = {}) {
   const started = Date.now();
-  const rows = [];
+  const byKey = Object.fromEntries(resultKeys(q.name, q).map((k) => [k, []]));
   const report = { name: q.name, pages: 0, rows: 0, complete: false, error: null };
+  const query = customQueryFor(q.fields);
   let after = null;
   try {
     while (report.pages < maxPages && Date.now() - started < budgetMs) {
-      const res = await api.asUser().requestTeamworkGraph(CUSTOM_QUERY, { queryKey: q.queryKey, queryParams: {}, after });
+      const res = await api.asUser().requestTeamworkGraph(query, { queryKey: q.queryKey, queryParams: {}, after });
       const json = await res.json();
       if (json.errors?.length) {
         report.error = json.errors.map((e) => e.extensions?.code ?? e.message).join(', ');
@@ -151,9 +227,7 @@ export async function runSavedQuery(q, { budgetMs = 8000, maxPages = 40 } = {}) 
       report.pages += 1;
       for (const edge of conn.edges ?? []) {
         const cols = Object.fromEntries((edge.node?.columns ?? []).map((c) => [c.key, c.value]));
-        const person = readPerson(cols.u);
-        const artifact = readArtifact(cols.x);
-        if (person && artifact) rows.push({ person, artifact });
+        for (const [key, rows] of Object.entries(rowsFromColumns(q.name, q, cols))) byKey[key].push(...rows);
       }
       if (!conn.pageInfo?.hasNextPage) {
         report.complete = true;
@@ -164,8 +238,8 @@ export async function runSavedQuery(q, { budgetMs = 8000, maxPages = 40 } = {}) 
   } catch (err) {
     report.error = String(err?.message ?? err);
   }
-  report.rows = rows.length;
-  return { rows, report };
+  report.rows = Object.values(byKey).reduce((n, r) => n + r.length, 0);
+  return { byKey, report };
 }
 
 /**
@@ -173,7 +247,7 @@ export async function runSavedQuery(q, { budgetMs = 8000, maxPages = 40 } = {}) 
  * Total time is capped so a resolver call stays within Forge's limit.
  */
 export async function readGraph({ only, totalBudgetMs = 20000 } = {}) {
-  const queries = configuredQueries().filter((q) => !only || only.includes(q.name));
+  const queries = configuredQueries().filter((q) => !only || resultKeys(q.name, q).some((k) => only.includes(k)));
   const started = Date.now();
   const results = {};
   const reports = [];
@@ -183,8 +257,8 @@ export async function readGraph({ only, totalBudgetMs = 20000 } = {}) {
       reports.push({ name: q.name, skipped: true, error: 'Out of time; will continue on the next refresh' });
       continue;
     }
-    const { rows, report } = await runSavedQuery(q, { budgetMs: Math.min(left, 8000) });
-    results[q.name] = rows;
+    const { byKey, report } = await runSavedQuery(q, { budgetMs: Math.min(left, 8000) });
+    for (const [key, rows] of Object.entries(byKey)) results[key] = [...(results[key] ?? []), ...rows];
     reports.push(report);
   }
   return { results, reports, configured: queries.map((q) => q.name) };
