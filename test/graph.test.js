@@ -64,3 +64,12 @@ test('every lane the sync asks for is produced by some query, and each query get
   assert.match(customQueryFor(GRAPH_QUERIES.PR_REVIEWERS.fields), /reviewers \{ approvalStatus user/);
   assert.doesNotMatch(customQueryFor(GRAPH_QUERIES.DOCUMENTS.fields), /reviewers/);
 });
+
+test('the request passes the gateway checks seen on the demo site', () => {
+  const q = customQueryFor();
+  // Operation names must look like company_operation.
+  assert.match(q, /query [A-Za-z]{3,}_[A-Za-z]{4,}\(/);
+  // status is an enum on pull requests and a string on work items, so one of them is aliased.
+  assert.match(q, /prStatus: status/);
+  assert.match(customQueryFor(GRAPH_QUERIES.PR_REVIEWERS.fields), /prStatus: status/);
+});

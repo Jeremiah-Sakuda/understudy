@@ -26,7 +26,7 @@ const NODE_FIELDS = `
   __typename
   ... on AtlassianUser { id accountId name email }
   ... on ThirdPartyUser { id externalId name email }
-  ... on ExternalPullRequest { displayName title url createdAt lastUpdatedAt status thirdPartyId repositoryId }
+  ... on ExternalPullRequest { displayName title url createdAt lastUpdatedAt prStatus: status thirdPartyId repositoryId }
   ... on ExternalDocument { displayName title url createdAt lastUpdatedAt externalId type }
   ... on ExternalWorkItem { displayName url createdAt lastUpdatedAt status subtype externalId }
   ... on ConfluencePage { title webUrl createdAt lastUpdatedAt }
@@ -35,7 +35,7 @@ const NODE_FIELDS = `
 const PR_REVIEWER_FIELDS = `
   __typename
   ... on ExternalPullRequest {
-    displayName title url createdAt lastUpdatedAt status thirdPartyId repositoryId
+    displayName title url createdAt lastUpdatedAt prStatus: status thirdPartyId repositoryId
     reviewers { approvalStatus user { ${USER} } }
   }
 `;
@@ -112,7 +112,7 @@ export const resultKeys = (name, q) => (q.emit ? Object.keys(q.emit) : [name]);
 
 export function customQueryFor(fields = NODE_FIELDS) {
   return `
-query UnderstudyCustomQuery($queryKey: String!, $queryParams: CypherRequestParams, $after: String) {
+query Understudy_coverageQuery($queryKey: String!, $queryParams: CypherRequestParams, $after: String) {
   customQuery(queryKey: $queryKey, queryParams: $queryParams, first: 100, after: $after) {
     edges {
       node {
@@ -168,7 +168,7 @@ export function readArtifact(col) {
     createdAt: d.createdAt ?? null,
     updatedAt: d.lastUpdatedAt ?? d.createdAt ?? null,
     subtype: d.subtype ?? null,
-    status: d.status ?? null,
+    status: d.status ?? d.prStatus ?? null,
   };
 }
 
