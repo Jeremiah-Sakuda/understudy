@@ -66,7 +66,18 @@ async function syncSample() {
   });
   if (!configured.length) return { synced: false, reason: 'no-queries', reports };
   if (reports.length && reports.every((r) => r.error)) reports.push(...(await probeGraph()));
-  const fromGraph = datasetFromGraph(results, fernhill.services);
+  let fromGraph = datasetFromGraph(results, fernhill.services);
+  // A lane whose query failed or was cut short (the gateway throttles after bursts) keeps the
+  // last good read, so one bad read doesn't flip the page back to the bundled copy.
+  const partial = graphPartialLanes(reports.filter((r) => !r.complete).map((r) => r.name));
+  const previous = partial.length ? await getCachedDataset(SAMPLE_GRAPH) : null;
+  if (previous?.dataset && previous.anchor === ingest.anchor) {
+    const kept = keepLanes(fromGraph, previous.dataset, partial);
+    if (kept !== fromGraph) {
+      const ids = new Set(fromGraph.people.map((p) => p.id));
+      fromGraph = { ...kept, people: [...fromGraph.people, ...(previous.dataset.people ?? []).filter((p) => !ids.has(p.id))] };
+    }
+  }
   const syncedAt = await saveCachedDataset(SAMPLE_GRAPH, { anchor: ingest.anchor, dataset: fromGraph, reports });
   return {
     synced: true,
