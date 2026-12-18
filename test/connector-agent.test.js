@@ -36,7 +36,7 @@ test('every object has the fields the connector API requires', () => {
       assert.ok(pr.reviewers.length <= 10);
     }
     const wi = o['atlassian:work-item'];
-    if (wi) assert.ok(o.description && wi.status && wi.subtype === 'incident');
+    if (wi) assert.ok(o.description && wi.status && wi.subtype === 'INCIDENT');
   }
   for (const u of buildUsers(fernhill)) {
     assert.ok(u.externalId && u.emails.length === 1 && u.emails[0].value.endsWith('@fernhill.example.com'));

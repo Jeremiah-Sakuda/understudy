@@ -83,7 +83,7 @@ export function buildObjectBatches(ds, seq = Date.now()) {
       description: `Severity ${i.severity} incident on ${i.serviceId}.`,
       'atlassian:work-item': {
         status: 'done',
-        subtype: 'incident',
+        subtype: 'INCIDENT',
         assignee: user(i.assignee),
         collaborators: [i.resolver, i.pirAuthor].filter((p) => p && p !== i.assignee).map(user),
         workItemProject: { id: i.serviceId, name: `${i.serviceId} incidents` },
