@@ -13,7 +13,7 @@ test('connector batches respect the 100-object limit and carry each PR with its 
   for (const b of batches) {
     const repoIds = new Set(b.filter((o) => o['atlassian:repository']).map((o) => o.id));
     for (const pr of b.filter((o) => o['atlassian:pull-request'])) {
-      assert.ok(repoIds.has(pr.containerKey.value.entityId), `${pr.id} travels with its repository`);
+      assert.ok(repoIds.has(pr.containerKey.value.repositoryId), `${pr.id} travels with its repository`);
     }
   }
   const prs = all.filter((o) => o['atlassian:pull-request']);
@@ -39,7 +39,7 @@ test('every object has the fields the connector API requires', () => {
     if (wi) assert.ok(o.description && wi.status && wi.subtype === 'incident');
   }
   for (const u of buildUsers(fernhill)) {
-    assert.ok(u.externalId && u.emails.length === 1 && u.emails[0].value.endsWith('@fernhill.example'));
+    assert.ok(u.externalId && u.emails.length === 1 && u.emails[0].value.endsWith('@fernhill.example.com'));
   }
 });
 

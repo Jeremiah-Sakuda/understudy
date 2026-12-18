@@ -63,7 +63,7 @@ export function buildObjectBatches(ds, seq = Date.now()) {
     object: base(pr.id, pr.title, pr.url, pr.createdAt, seq, {
       lastUpdatedAt: pr.reviewers.reduce((m, r) => (r.at > m ? r.at : m), pr.createdAt),
       createdBy: user(pr.author),
-      containerKey: { type: 'atlassian:repository', value: { entityId: `repo-${pr.serviceId}` } },
+      containerKey: { type: 'atlassian:repository', value: { repositoryId: `repo-${pr.serviceId}` } },
       'atlassian:pull-request': {
         title: pr.title,
         displayId: `#${pr.number}`,

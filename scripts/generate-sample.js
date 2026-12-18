@@ -50,7 +50,7 @@ const people = [
   id: `fh-${slug}`,
   name,
   role,
-  email: `${slug}@fernhill.example`,
+  email: `${slug}@fernhill.example.com`,
   canCover,
 }));
 const P = (slug) => `fh-${slug}`;
