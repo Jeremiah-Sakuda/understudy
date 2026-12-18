@@ -42,7 +42,7 @@ On a site with Rovo, open **Rovo Chat**, choose the **Understudy** agent, and tr
 Understudy's five tools are also available to MCP clients such as Claude Code, Cursor and VS Code, through the Atlassian MCP server. This needs Rovo on the site.
 
 1. **Turn the tools on (org or site admin).** In admin.atlassian.com, go to **Apps**, **Sites**, pick your site, **Connected apps**, **Understudy**, **Tools**, and turn the tools on. They're off by default.
-2. **Add the server.** The URL is `https://mcp.atlassian.com/forge/884b533a-90bf-4407-a2b5-bfa1d5f67aa6`, where `884b533a-90bf-4407-a2b5-bfa1d5f67aa6` is `<app id from the submission form>`. In Claude Code:
+2. **Add the server.** The URL is `https://mcp.atlassian.com/forge/884b533a-90bf-4407-a2b5-bfa1d5f67aa6`. In Claude Code:
    ```powershell
    claude mcp add --transport http understudy https://mcp.atlassian.com/forge/884b533a-90bf-4407-a2b5-bfa1d5f67aa6
    ```

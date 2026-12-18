@@ -58,7 +58,7 @@ The file needs a public home and a license to count as open source: see docs/TOD
 
 1. **Install Understudy** on a Jira site with Rovo, as in docs/INSTALL.md.
 2. **Turn the tools on for the site.** External MCP exposure is off by default and set per site. An org or site admin goes to admin.atlassian.com, **Apps**, **Sites**, picks the site, **Connected apps**, **Understudy**, **Tools**, and turns Understudy's tools on.
-3. **Add the server to an MCP client.** The URL is `https://mcp.atlassian.com/forge/884b533a-90bf-4407-a2b5-bfa1d5f67aa6`, where `884b533a-90bf-4407-a2b5-bfa1d5f67aa6` is the UUID at the end of the app's ID (`ari:cloud:ecosystem::app/884b533a-90bf-4407-a2b5-bfa1d5f67aa6`). The submission form lists the App ID. For Claude Code:
+3. **Add the server to an MCP client.** The URL is `https://mcp.atlassian.com/forge/884b533a-90bf-4407-a2b5-bfa1d5f67aa6` (the UUID at the end of the app's ID, `ari:cloud:ecosystem::app/884b533a-90bf-4407-a2b5-bfa1d5f67aa6`). For Claude Code:
    ```powershell
    claude mcp add --transport http understudy https://mcp.atlassian.com/forge/884b533a-90bf-4407-a2b5-bfa1d5f67aa6
    ```

@@ -81,7 +81,7 @@ Everything in the repo is built and tested locally (`npm test`, `npm run check`)
     - Category: Apps for Software Teams, with a one-line reason, for example "context for managers to see who can step in on each service".
     - Bonuses: you may select several. Select Best apps with Teamwork Graph integration, Best Agents (Rovo/Assignable), Best app with Atlassian MCP, and Best Marketplace published app. A submission can win only one bonus.
     - Write-ups: Teamwork Graph = docs/BONUS-TEAMWORK-GRAPH.md, Agents = docs/BONUS-AGENTS.md, MCP = docs/BONUS-MCP.md (plus the public link to the skill from step 15), Marketplace = the review ticket link from step 18 (or the listing link if it's approved).
-    - Paste docs/DESCRIPTION.md, docs/TECHNOLOGY.md and docs/INSTALL.md, plus the install link and the video link. Replace `884b533a-90bf-4407-a2b5-bfa1d5f67aa6` in the INSTALL MCP step with the real one.
+    - Paste docs/DESCRIPTION.md, docs/TECHNOLOGY.md and docs/INSTALL.md, plus the install link and the video link.
     - Fields the PRD didn't plan for: the **App ID** from the developer console, the project start date (Dec 17, 2026), the Forge feedback and **AI tools** questions (answer honestly that you built with Claude Code), the survey questions and the eligibility checkboxes. See docs/RULES.md.
 
 ## After submitting
