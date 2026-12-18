@@ -10,7 +10,8 @@ modules:
   jira:dashboardGadget:
     - key: understudy-gadget
       title: Understudy coverage
-      description: The services that rest on one person or nobody, and what changed this week.
+      description: The services that rest on one person or nobody, and what changed
+        this week.
       thumbnail: resource:icons;gadget.svg
       resource: gadget
       resolver:
@@ -80,7 +81,8 @@ modules:
   rovo:agent:
     - key: understudy-agent
       name: Understudy
-      description: Answers who could step in for a service, what happens if someone steps away, and drafts and creates a handover.
+      description: Answers who could step in for a service, what happens if someone
+        steps away, and drafts and creates a handover.
       prompt: |
         You are Understudy, an assistant for engineering managers. You help with four things about
         service coverage: who could step in for a service, what would happen if a person stepped
@@ -145,7 +147,8 @@ modules:
       name: Get service coverage
       function: agent-coverage
       actionVerb: GET
-      description: Returns, for one service, how many people could step in on code, incidents and docs, and who they are.
+      description: Returns, for one service, how many people could step in on code,
+        incidents and docs, and who they are.
       inputs:
         service:
           title: Service
@@ -156,7 +159,8 @@ modules:
       name: Simulate an absence
       function: agent-absence
       actionVerb: GET
-      description: Returns which service lanes would fall to one person or nobody if this person stepped away, and the pages only they have edited.
+      description: Returns which service lanes would fall to one person or nobody if
+        this person stepped away, and the pages only they have edited.
       inputs:
         person:
           title: Person
@@ -167,7 +171,8 @@ modules:
       name: Draft a handover
       function: agent-handover
       actionVerb: GET
-      description: Drafts handover tasks, each with a suggested understudy, for a person's absence, or for current gaps if no person is given.
+      description: Drafts handover tasks, each with a suggested understudy, for a
+        person's absence, or for current gaps if no person is given.
       inputs:
         person:
           title: Person
@@ -178,28 +183,33 @@ modules:
       name: Create handover work items
       function: agent-create
       actionVerb: CREATE
-      description: Creates the drafted handover tasks as Jira work items, one per gap, as the user. Call draft-handover first and get the user's confirmation.
+      description: Creates the drafted handover tasks as Jira work items, one per gap,
+        as the user. Call draft-handover first and get the user's confirmation.
       inputs:
         person:
           title: Person
           type: string
           required: false
-          description: The person who is stepping away. Leave empty to create items for the current gaps.
+          description: The person who is stepping away. Leave empty to create items for
+            the current gaps.
         space:
           title: Jira space key
           type: string
           required: false
-          description: The key of the Jira space for the work items, for example OPS. Leave empty to use the space set in Understudy.
+          description: The key of the Jira space for the work items, for example OPS.
+            Leave empty to use the space set in Understudy.
         draft:
           title: Draft code
           type: string
           required: true
-          description: The draft code that draft-handover returned. If the plan has changed since, nothing is created.
+          description: The draft code that draft-handover returned. If the plan has
+            changed since, nothing is created.
         reason:
           title: Reason
           type: string
           required: false
-          description: Why the person is away, for example parental leave. Goes in each work item's description.
+          description: Why the person is away, for example parental leave. Goes in each
+            work item's description.
         from:
           title: Away from
           type: string
@@ -214,7 +224,9 @@ modules:
       name: Suggest pull request reviewers
       function: agent-reviewers
       actionVerb: GET
-      description: For a pull request to a service, suggests one reviewer who knows the code and one who is closest to becoming a backup, so reviews grow coverage.
+      description: For a pull request to a service, suggests one reviewer who knows
+        the code and one who is closest to becoming a backup, so reviews grow
+        coverage.
       inputs:
         service:
           title: Service
@@ -225,7 +237,8 @@ modules:
           title: Away
           type: string
           required: false
-          description: Anyone who is away and shouldn't be asked to review, for example "Maya".
+          description: Anyone who is away and shouldn't be asked to review, for example
+            "Maya".
 
   sql:
     - key: main
@@ -293,4 +306,4 @@ permissions:
 app:
   runtime:
     name: nodejs22.x
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  id: ari:cloud:ecosystem::app/884b533a-90bf-4407-a2b5-bfa1d5f67aa6
