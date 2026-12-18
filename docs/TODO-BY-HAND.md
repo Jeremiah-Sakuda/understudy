@@ -65,7 +65,17 @@ Everything in the repo is built and tested locally (`npm test`, `npm run check`)
     ```powershell
     npx forge lint
     ```
-    The CLI update also brings the newer `@forge/manifest` validator that `npm run check` uses, so run `npm run check` too. If either asks for `app.rovo`, send me the message and I'll add it. Commit the updated package files. Then:
+    Status on Dec 18: `forge lint` warns that `app.rovo` is required, but the latest CLI (16.2.0) still rejects it as an unknown property, so it can't be added yet. It isn't enforced until Jan 5. When a newer CLI accepts it, add this under `app:` in `manifest.yml` (tag at most 8 characters, description at most 100, keywords at most 50 combined), then run `npm run check`:
+    ```yaml
+      rovo:
+        tag: ustudy
+        description: Service coverage for Jira, who could step in, absence plans, handovers and PR reviewers
+        keywords:
+          - service-coverage
+          - handover
+          - absence
+          - reviewers
+    ``` Commit the updated package files. Then:
     ```powershell
     npx forge deploy --environment production
     ```
