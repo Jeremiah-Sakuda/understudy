@@ -4,7 +4,7 @@ Everything in the repo is built and tested locally (`npm test`, `npm run check`)
 
 ## Today, Dec 17: get it running and run the spikes
 
-1. **Log in to Forge.** Create an API token at id.atlassian.com, Security, API tokens, then:
+1. **Log in to Forge.** On this machine `forge login` reports success but can't save its credentials file, so the CLI runs through `scripts/forge.sh`, which reads your email (line 1) and API token (line 2) from `~/.forge-cred`, for example `sh scripts/forge.sh deploy`. Original step: Create an API token at id.atlassian.com, Security, API tokens, then:
    ```powershell
    npx forge login
    ```
@@ -26,7 +26,7 @@ Everything in the repo is built and tested locally (`npm test`, `npm run check`)
    ```powershell
    npx forge install --product jira --site <your-demo-site>.atlassian.net
    ```
-6. **Connect the sample.** Atlassian Administration, Apps, pick the site, Connected apps, Understudy, View app details, Connections tab, Teamwork Graph connectors, Connect. Name it "Fernhill sample". Then open Jira, Apps, Understudy, Settings tab, and read the "Sources" line: it should say `done, 410 objects and 12 people loaded`. If objects were rejected, the errors are listed there: send them to me (spike 3).
+6. **Connect the sample: done Dec 18.** Connected on the demo site (Atlassian Administration, the site, Connected apps, Understudy, View app details, Connections, Teamwork Graph connectors, Connect, "Fernhill sample"). Spike 3 found three rejections, now fixed: pull requests key their repository by `repositoryId`, the sample emails needed a real-looking domain (`fernhill.example.com`), and the work-item subtype is the uppercase enum `INCIDENT`. Settings now reads `done, 410 objects and 12 people loaded`. To reload after a connector change, open the same Connections tab, select Update, then Save.
 7. **Save the Teamwork Graph queries** (new apps can't send raw Cypher). Print them:
    ```powershell
    npm run queries
