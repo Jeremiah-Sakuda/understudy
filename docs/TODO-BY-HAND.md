@@ -15,7 +15,7 @@ Everything in the repo is built and tested locally (`npm test`, `npm run check`)
    ```
    Then a plain free developer site from go.atlassian.com/cloud-dev, with no Rovo. You need to be org admin on both, because apps with Teamwork Graph scopes need an org admin to install.
 3. **Register on Devpost** at codegeist2026.devpost.com if you haven't. Only the first 300 eligible submissions get swag and 11,371 people have registered, so plan to submit as soon as the install link works (see step 21). You can keep editing until the deadline.
-4. **Register the app.** This replaces the placeholder `app.id` in `manifest.yml`. Commit the change. The UUID at the end of the new ID is the `<appId>` in the MCP server URL.
+4. **Register the app.** This replaces the placeholder `app.id` in `manifest.yml`. Commit the change. The UUID at the end of the new ID is the `884b533a-90bf-4407-a2b5-bfa1d5f67aa6` in the MCP server URL.
    ```powershell
    npx forge register
    ```
@@ -53,7 +53,7 @@ Everything in the repo is built and tested locally (`npm test`, `npm run check`)
 12. **Try the Rovo agent.** Rovo Chat, choose Understudy, then ask the five conversation starters, and "What if Maya and Ben are both out?". For "Create the handover for Maya in the OPS space", check that it shows the draft (ending with a draft code) and waits for your yes before creating anything, that it passes the draft code, and that it skips gaps already in progress. Use a space key that exists on your site. In `npx forge logs`, check that the create call's payload includes `draft`.
 13. **Turn on the MCP tools and try them.** In admin.atlassian.com: Apps, Sites, pick the demo site, Connected apps, Understudy, Tools, and turn the tools on. They're off by default and set per site, and judges will need to do the same (it's step 5 of docs/INSTALL.md). Then:
     ```powershell
-    claude mcp add --transport http understudy https://mcp.atlassian.com/forge/<appId>
+    claude mcp add --transport http understudy https://mcp.atlassian.com/forge/884b533a-90bf-4407-a2b5-bfa1d5f67aa6
     ```
     Run `/mcp` in Claude Code and sign in. Copy `skills/service-coverage` to `~/.claude/skills/service-coverage`, then ask "How safe is payments-api right now?" and "Who should review my ledger pull request?" Send me the exact tool names the client shows, and anything that differs from docs/BONUS-MCP.md (the URL, the admin path, the sign-in).
 14. **Check the nightly alerts.** The app comments as itself, so first check that the app's user can browse, create work items and add comments in the default space (the space's permission scheme; apps usually get these through the "atlassian-addons-project-access" role). Set a default space in Settings and leave **Alerts** on. Then wait a night: `npx forge logs` should show a "Nightly recompute" line with an `alert` result and no error (I found no CLI command that runs a scheduled trigger on demand). The first night only records a baseline. To see a real comment, make a lane drop after that (for example, delete a closed handover item that was keeping a lane at two) and wait for the next night. When a comment does appear, it's on the "Understudy coverage watch" work item in the default space, for example "payments-api: only one person now could take an incident (was 2 people)." Watch the item to check the email arrives.
@@ -81,7 +81,7 @@ Everything in the repo is built and tested locally (`npm test`, `npm run check`)
     - Category: Apps for Software Teams, with a one-line reason, for example "context for managers to see who can step in on each service".
     - Bonuses: you may select several. Select Best apps with Teamwork Graph integration, Best Agents (Rovo/Assignable), Best app with Atlassian MCP, and Best Marketplace published app. A submission can win only one bonus.
     - Write-ups: Teamwork Graph = docs/BONUS-TEAMWORK-GRAPH.md, Agents = docs/BONUS-AGENTS.md, MCP = docs/BONUS-MCP.md (plus the public link to the skill from step 15), Marketplace = the review ticket link from step 18 (or the listing link if it's approved).
-    - Paste docs/DESCRIPTION.md, docs/TECHNOLOGY.md and docs/INSTALL.md, plus the install link and the video link. Replace `<appId>` in the INSTALL MCP step with the real one.
+    - Paste docs/DESCRIPTION.md, docs/TECHNOLOGY.md and docs/INSTALL.md, plus the install link and the video link. Replace `884b533a-90bf-4407-a2b5-bfa1d5f67aa6` in the INSTALL MCP step with the real one.
     - Fields the PRD didn't plan for: the **App ID** from the developer console, the project start date (Dec 17, 2026), the Forge feedback and **AI tools** questions (answer honestly that you built with Claude Code), the survey questions and the eligibility checkboxes. See docs/RULES.md.
 
 ## After submitting
