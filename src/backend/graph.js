@@ -7,7 +7,7 @@ import api from '@forge/api';
  * (Query Builder > Saved queries, or POST /gateway/api/twg/cypher-queries) and run by key.
  * The keys live in Forge environment variables, so they work on every install:
  *
- *   forge variables set --environment production TWG_Q_PR_AUTHORS <queryKey>
+ *   forge variables set --environment production TWG_Q_PULL_REQUESTS <queryKey>
  *
  * Calls always run as the current user (Forge cannot read the graph as the app), so these
  * are only called from resolvers and Rovo actions, never from scheduled or event triggers.
@@ -32,10 +32,12 @@ const NODE_FIELDS = `
   ... on ConfluencePage { title webUrl createdAt lastUpdatedAt }
 `;
 
-const PR_REVIEWER_FIELDS = `
+const PULL_REQUEST_FIELDS = `
   __typename
   ... on ExternalPullRequest {
     displayName title url createdAt lastUpdatedAt prStatus: status thirdPartyId repositoryId
+    author { ${USER} }
+    createdBy { ${USER} }
     reviewers { approvalStatus user { ${USER} } }
   }
 `;
@@ -60,25 +62,25 @@ const WORK_ITEM_FIELDS = `
 `;
 
 export const GRAPH_QUERIES = {
-  PR_AUTHORS: {
-    env: 'TWG_Q_PR_AUTHORS',
-    lane: 'code',
-    role: 'pr_authored',
-    cypher: 'MATCH (u)-[:external_user_created_external_pull_request]->(x:ExternalPullRequest) RETURN u, x',
-  },
   PR_AUTHORS_ATLASSIAN: {
     env: 'TWG_Q_PR_AUTHORS_ATLASSIAN',
     lane: 'code',
     role: 'pr_authored',
     cypher: 'MATCH (u:AtlassianUser)-[:atlassian_user_created_pull_requests]->(x:ExternalPullRequest) RETURN u, x',
   },
-  PR_REVIEWERS: {
-    env: 'TWG_Q_PR_REVIEWERS',
+  // One query fills both code roles. Authorship through the relationship
+  // (external_user_created_external_pull_request) returns rows in the Query Builder but none
+  // when the app runs it (Dec 18): outside users as the u node are dropped, as fields they are not.
+  PULL_REQUESTS: {
+    env: 'TWG_Q_PULL_REQUESTS',
     lane: 'code',
-    role: 'pr_reviewed',
+    role: 'pr_authored, pr_reviewed',
     cypher: 'MATCH (x:ExternalPullRequest) RETURN x',
-    fields: PR_REVIEWER_FIELDS,
-    emit: { PR_REVIEWERS: (d) => (d.reviewers ?? []).map((r) => r?.user) },
+    fields: PULL_REQUEST_FIELDS,
+    emit: {
+      PR_AUTHORS: (d) => [d.author ?? d.createdBy],
+      PR_REVIEWERS: (d) => (d.reviewers ?? []).map((r) => r?.user),
+    },
   },
   DOCUMENTS: {
     env: 'TWG_Q_DOCUMENTS',

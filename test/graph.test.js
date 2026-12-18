@@ -13,12 +13,21 @@ const tp = (externalId, name) => ({
 const node = (data) => ({ id: `ari:cloud:graph::thing/${data.externalId ?? data.thirdPartyId}`, data });
 
 test('a relationship query pairs u with x', () => {
-  const out = rowsFromColumns('PR_AUTHORS', GRAPH_QUERIES.PR_AUTHORS, {
-    u: node(tp('fh-maya', 'Maya Lindqvist')),
-    x: node({ __typename: 'ExternalPullRequest', thirdPartyId: 'pr-1', title: 'Fix', url: 'https://code.fernhill.example/payments-api/pull/1' }),
+  const dana = { __typename: 'AtlassianUser', id: 'ari:cloud:identity::user/712020:abc', accountId: '712020:abc', name: 'Dana' };
+  const out = rowsFromColumns('CONFLUENCE_CONTRIBUTORS', GRAPH_QUERIES.CONFLUENCE_CONTRIBUTORS, {
+    u: { id: dana.id, data: dana },
+    x: { id: 'ari:cloud:confluence:page/1', data: { __typename: 'ConfluencePage', title: 'Runbook', webUrl: 'https://x/wiki/spaces/PAY/pages/1' } },
   });
-  assert.equal(out.PR_AUTHORS.length, 1);
-  assert.equal(out.PR_AUTHORS[0].person.personId, 'fh-maya');
+  assert.equal(out.CONFLUENCE_CONTRIBUTORS.length, 1);
+  assert.equal(out.CONFLUENCE_CONTRIBUTORS[0].person.personId, '712020:abc');
+});
+
+test('the pull-requests query fills authors and reviewers from fields', () => {
+  const out = rowsFromColumns('PULL_REQUESTS', GRAPH_QUERIES.PULL_REQUESTS, {
+    x: node({ __typename: 'ExternalPullRequest', thirdPartyId: 'pr-1', title: 'Fix', url: 'https://code.fernhill.example/payments-api/pull/1', author: tp('fh-maya', 'Maya Lindqvist'), reviewers: [{ user: tp('fh-ben', 'Ben Okafor') }] }),
+  });
+  assert.deepEqual(out.PR_AUTHORS.map((r) => r.person.personId), ['fh-maya']);
+  assert.deepEqual(out.PR_REVIEWERS.map((r) => r.person.personId), ['fh-ben']);
   assert.equal(out.PR_AUTHORS[0].artifact.id, 'pr-1');
 });
 
@@ -42,7 +51,7 @@ test('the work-items query reads the assignee and keeps the subtype', () => {
 });
 
 test('reviewers come from the reviewers field; Atlassian users keep their account ID', () => {
-  const out = rowsFromColumns('PR_REVIEWERS', GRAPH_QUERIES.PR_REVIEWERS, {
+  const out = rowsFromColumns('PULL_REQUESTS', GRAPH_QUERIES.PULL_REQUESTS, {
     x: node({
       __typename: 'ExternalPullRequest',
       thirdPartyId: 'pr-2',
@@ -61,7 +70,7 @@ test('every lane the sync asks for is produced by some query, and each query get
   for (const k of ['PR_AUTHORS', 'PR_AUTHORS_ATLASSIAN', 'PR_REVIEWERS', 'DOC_CREATORS', 'DOC_EDITORS', 'CONFLUENCE_CONTRIBUTORS', 'WORK_ITEM_ASSIGNEES']) {
     assert.ok(keys.includes(k), `${k} is produced`);
   }
-  assert.match(customQueryFor(GRAPH_QUERIES.PR_REVIEWERS.fields), /reviewers \{ approvalStatus user/);
+  assert.match(customQueryFor(GRAPH_QUERIES.PULL_REQUESTS.fields), /reviewers \{ approvalStatus user/);
   assert.doesNotMatch(customQueryFor(GRAPH_QUERIES.DOCUMENTS.fields), /reviewers/);
 });
 
@@ -71,7 +80,7 @@ test('the request passes the gateway checks seen on the demo site', () => {
   assert.match(q, /query [A-Za-z]{3,}_[A-Za-z]{4,}\(/);
   // status is an enum on pull requests and a string on work items, so one of them is aliased.
   assert.match(q, /prStatus: status/);
-  assert.match(customQueryFor(GRAPH_QUERIES.PR_REVIEWERS.fields), /prStatus: status/);
+  assert.match(customQueryFor(GRAPH_QUERIES.PULL_REQUESTS.fields), /prStatus: status/);
   // Pages are capped at 25.
   assert.match(q, /first: 25,/);
 });
