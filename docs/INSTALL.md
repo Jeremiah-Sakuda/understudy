@@ -54,7 +54,7 @@ docs/BONUS-MCP.md has more prompts and what they return.
 
 ## 6. Optional: get alerts when coverage drops
 
-Alerts are on by default, but they need a default Jira space. In **Settings**, set the **Default Jira space** (creating handover items sets it if none was set). Each night, if a lane drops to one person or nobody, Understudy comments, as the app, on one "Understudy coverage watch" work item in that space, creating it the first time. Watch that work item to get the alerts by email. A Jira admin can turn alerts off under **Settings**, **Alerts**.
+Alerts are on by default, but they need an alert space, which only a Jira admin can choose: in **Settings**, **Alerts**, pick the **Alert space**. If an admin creates the first handover items, their space becomes the alert space automatically, and Settings warns when alerts have nowhere to go. Each night, if a lane drops to one person or nobody, Understudy comments, as the app, on one "Understudy coverage watch" work item in that space, creating it the first time. Watch that work item to get the alerts by email. A Jira admin can turn alerts off under **Settings**, **Alerts**.
 
 ## 7. Optional: load the sample into Teamwork Graph
 
@@ -86,7 +86,7 @@ In **Settings**, a Jira admin can switch to **This site's own data**. Understudy
 | A yellow "Some data is still partial" box | A Teamwork Graph query ran out of time on the last read. Select **Read latest data** to fill in the rest. |
 | The panel still says Open after you closed the item | Reload the work item. Panels load once. |
 | No Understudy panel on a work item | The panel shows only on handover items Understudy created. |
-| No coverage watch item yet | It's created with the first alert, which needs a lane to drop. Check that a default space is set in **Settings**. |
+| No coverage watch item yet | It's created with the first alert, which needs a lane to drop. Check that an **Alert space** is set in **Settings**, **Alerts**. |
 
 ## Privacy
 

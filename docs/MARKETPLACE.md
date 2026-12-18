@@ -92,14 +92,14 @@ Understudy is a Forge app for Jira Cloud, made by <your name>. This policy expla
 
 **What it stores.**
 
-- Settings: the data mode, the default Jira space, the service map, the what-if switch, the alert switch and the key of the coverage watch work item.
+- Settings: the data mode, the default Jira space, the alert space, the service map, the absence-planning switch, the alert switch and the key of the coverage watch work item.
 - Handover records: the Jira work item ID and key, the service and lane, the understudy's account ID and name, and when the item was created and closed.
 - Coverage snapshots: counts per service and lane, with no names.
 - A cache of what it read: people's account IDs and names, and the titles, links and dates of their work, so the page loads fast and scheduled recomputes can run.
 - A log of absence plans: when a plan was run, the account ID of who ran it, the names of the people it was for, and the optional reason and dates. It keeps the latest 500 entries; admins see the last 20.
 - The sample connector's status. The sample company is fictional.
 
-**What it writes.** Handover work items, created as the user who asks, with an issue property that marks them as handover items. If alerts are on, the app itself comments on one "Understudy coverage watch" work item in the default Jira space when coverage drops. Those comments name services and lanes, not people.
+**What it writes.** Handover work items, created as the user who asks, with an issue property that marks them as handover items. If alerts are on, the app itself comments on one "Understudy coverage watch" work item in the alert space (chosen by a Jira admin) when coverage drops. Those comments name services and lanes, not people.
 
 **What it doesn't do.** No analytics, tracking, cookies or advertising. No data is sold or shared with third parties. Understudy calls no AI model itself; the Understudy Rovo agent and MCP tools run inside Atlassian Rovo and the Atlassian MCP server under Atlassian's terms.
 
@@ -111,7 +111,7 @@ Understudy is a Forge app for Jira Cloud, made by <your name>. This policy expla
 
 ## Data handling statement (short form)
 
-Understudy stores all data in Atlassian's Forge platform (Forge SQL and Forge KVS) for the installing site: settings, handover records, coverage snapshots (counts only), a cache of Teamwork Graph and Jira reads, and a log of absence plans. In Jira it writes handover work items as the user, and, if alerts are on, comments as the app on one coverage watch work item in the default space. No data leaves Atlassian. The app has no external hosts, no analytics and no third-party processors. Forge deletes the data after uninstall.
+Understudy stores all data in Atlassian's Forge platform (Forge SQL and Forge KVS) for the installing site: settings, handover records, coverage snapshots (counts only), a cache of Teamwork Graph and Jira reads, and a log of absence plans. In Jira it writes handover work items as the user, and, if alerts are on, comments as the app on one coverage watch work item in the alert space. No data leaves Atlassian. The app has no external hosts, no analytics and no third-party processors. Forge deletes the data after uninstall.
 
 ## Security and privacy questionnaire (draft answers)
 

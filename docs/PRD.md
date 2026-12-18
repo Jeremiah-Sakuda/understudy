@@ -149,7 +149,7 @@ A judge's fresh site has one user, so every service would show a single understu
 | notifications | 3 | 3 | 2 | Healthy control case |
 | onboarding-web | 4 | 2 | 3 | Healthy control case |
 
-With Maya removed in what-if, payments-api incidents and ledger code both fall to zero, and the payments runbook has no other editor.
+With Maya removed in absence planning, four lanes fall to one person or nobody (ledger code and docs, payments-api incidents and docs), and three runbooks have no other editor. (The PRD's first draft had three gaps; the built sample has four.)
 
 ### Judge setup (goes into the install guide, with screenshots)
 
@@ -172,7 +172,7 @@ The video runs 4:40 and follows Priya through one sitting, from Maya's resignati
 | 0:00 to 0:25 | Maya's resignation note, then Priya's Jira | Maya leaves in two weeks. Priya knows her tickets, not what only Maya knows. |
 | 0:25 to 0:50 | One card with two numbers (42% of role knowledge held by one person; 34% of popular projects with a truck factor of one) | This is normal, and teams find out during the next outage. |
 | 0:50 to 1:40 | Coverage map: payments-api shows 4 on code, 1 on incidents. Click the cell to see the evidence. | Understudy counts who could step in, per service, across code, incidents and docs, from the Teamwork Graph. |
-| 1:40 to 2:30 | What-if on Maya: payments-api incidents and ledger code fall to zero; the runbook has no other editor | Three gaps no code-only tool would show together. |
+| 1:40 to 2:30 | Plan Maya's leave: four lanes fall to one person or nobody; three runbooks have no other editor | Gaps no code-only tool would show together. |
 | 2:30 to 3:20 | Handover plan: four proposed tasks with candidates, created as Jira work items in one click | The fix is concrete work, assigned today. |
 | 3:20 to 3:50 | Two items closed; coverage for payments-api incidents moves from 1 to 2 | Coverage is computed live, not drawn on a slide. |
 | 3:50 to 4:20 | Rovo Chat: "Who could cover ledger next week?" then "Draft a handover for Maya" | The same engine answers in chat for anyone with Rovo. |

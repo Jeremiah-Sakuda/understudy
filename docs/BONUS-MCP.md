@@ -48,7 +48,7 @@ The agent tags both. Maya keeps the change safe, and Diego's review counts towar
 - never to rank people or comment on performance
 - to call `draft-handover` first, show the draft, ask for the Jira space, get an explicit yes, and pass the draft code to `create-handover-items`
 - to call `suggest-reviewers` for "who should review a pull request to this service"
-- to report it plainly if an admin has turned what-if off, and not to work around it
+- to report it plainly if an admin has turned absence planning off, and not to work around it
 
 For Claude Code, copy the folder to `~/.claude/skills/service-coverage/` (or `.claude/skills/` in a project). Other clients that support Agent Skills take the same folder. Clients may show the tools with a prefix (for example `mcp__understudy__get-service-coverage` in Claude Code); the skill uses the bare names, which is enough for the agent to match them.
 
@@ -82,7 +82,7 @@ On the sample company, with no handover items yet:
 
 - **User permissions.** Tools run with the invoking user's permissions. `create-handover-items` creates work items as that user, so Jira decides which spaces they can write to.
 - **No write without a yes, checked in code.** The skill's rules require a draft, a space and an explicit yes before `create-handover-items`. The action recomputes the plan itself; if the draft code it's given no longer matches, it creates nothing. It also skips gaps that already have an open item, so a repeated call doesn't duplicate work.
-- **Privacy follows the site's switch.** When a Jira admin turns what-if off, the tools answer coverage questions with counts only and decline to plan an absence, exactly as the page and the Rovo agent do. No tool returns weights, scores or rankings.
+- **Privacy follows the site's switch.** When a Jira admin turns absence planning off, the tools answer coverage and reviewer questions with counts only and decline to plan an absence, exactly as the page and the Rovo agent do. No tool returns weights, scores or rankings, and each absence an MCP client plans is logged for admins, labelled "through Rovo or MCP".
 - **Admin control.** Nothing is exposed until an admin turns the tools on for the site, and they can turn them off again at any time.
 - **No egress.** The app declares no external hosts. The MCP server is Atlassian's; Understudy's code still runs only on Forge.
 

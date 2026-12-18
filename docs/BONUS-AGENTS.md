@@ -24,7 +24,7 @@ Its prompt tells it to call an action for every fact, to answer in plain sentenc
 | `create-handover-items` | CREATE | `draft` (the draft code, required); `person`, `space` (Jira space key), `reason`, `from`, `to` (YYYY-MM-DD), optional; with a start date, items are due a week before it | The keys and summaries of the work items it created, or a plain reason it created nothing |
 | `suggest-reviewers` | GET | `service` | For a pull request to that service: one person who knows the code to review it (with several, the one with the least recent work across the service, to spread the load), plus the person closest to becoming a backup and about how many recent reviews would make them one |
 
-Each action resolves loose input, such as "maya" or "Payments API", to a person or service. When it can't, it answers plainly and lists the services it knows. Each action respects the admin's what-if switch: with it off, coverage answers give counts without names, and absence planning is declined.
+Each action resolves loose input, such as "maya" or "Payments API", to a person or service. When it can't, it answers plainly and lists the services it knows. Each action respects the admin's absence-planning switch: with it off, coverage and reviewer answers give counts without names, and absence planning is declined. Every absence planned through the agent or MCP goes into the same admin log as the page's.
 
 ## Confirm before write, enforced in code
 
@@ -47,7 +47,7 @@ A team lead can ask it in Rovo Chat, and a coding agent opening a pull request c
 `rovo:skill` with key `service-coverage`, loaded from `skills/service-coverage/SKILL.md` (version 1.2) and listed under the agent's `skills`. It declares the five actions as dependencies. The skill holds what any agent needs to use the tools well:
 
 - a table from question to tool and inputs (for example, "which services are one person away from trouble" means `draft-handover` with no person, and "who should review a pull request" means `suggest-reviewers`)
-- five rules: call a tool for every name and number, never rank people, get a yes and pass the draft code before creating anything, respect the what-if switch, and don't invent scores the tools didn't return
+- five rules: call a tool for every name and number, never rank people, get a yes and pass the draft code before creating anything, respect the absence-planning switch, and don't invent scores the tools didn't return
 - worked examples, including "Plan Maya's parental leave", "Yes, put them in OPS", and a coding agent opening a pull request to ledger
 
 Because the knowledge lives in a skill rather than only in one agent's prompt, another Rovo agent can add the skill and get the same behavior.

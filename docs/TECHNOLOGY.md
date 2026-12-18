@@ -114,7 +114,7 @@ ledger: only one person now knows the code (was 2 people).
 payments-api: nobody left who could take an incident (was one person).
 ```
 
-`postCoverageAlerts` posts these lines as a comment, as the app, on one "Understudy coverage watch" work item in the default Jira space. It creates that item on first use, looking up the space's work types as the app (the nightly job has no user), and stores its key; if the item is deleted, it creates a new one. Managers watch the item, and Jira's own notifications deliver the alert by email, so the app sends no mail and needs no external host. Alerts are on by default; a Jira admin can turn them off in Settings, **Alerts**. They need a default space, set in Settings.
+`postCoverageAlerts` posts these lines as a comment, as the app, on one "Understudy coverage watch" work item in the alert space. Only a Jira admin can set that space (an admin's first handover space becomes it by default), and the watch item is first created as that admin. If it's deleted, the app creates a new one on first use, looking up the space's work types as the app (the nightly job has no user), and stores its key; if the item is deleted, it creates a new one. Managers watch the item, and Jira's own notifications deliver the alert by email, so the app sends no mail and needs no external host. Alerts are on by default; a Jira admin can turn them off in Settings, **Alerts**. Lanes or services whose last read was partial keep their old baseline, so a drop is reported once it is confirmed, not lost. Live data is judged by its oldest lane: if that is more than a day and a half old, the job posts one "data is N days old" note instead of drops.
 
 ## Privacy and audit
 

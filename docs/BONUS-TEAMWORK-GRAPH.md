@@ -12,7 +12,7 @@ Coverage needs people linked to work in three places at once. Teamwork Graph is 
 
 Each is a saved Cypher query, run by key with `customQuery` as the signed-in user, 25 rows a page. Results map to services by repository, Confluence space or service path. Docs/TECHNOLOGY.md lists every query and scope.
 
-**What the live graph taught us (Dec 18, on the demo site).** We first read every lane through relationships. In the Query Builder, reviewers, document editors and assignees from a connector came back as fields on the objects, not as relationships, and authorship through a relationship returned 320 rows there but none when the app ran it. So the app asks for the objects and reads the people off them: 733 code rows, 45 incidents and 27 document rows on the sample. The graph also keeps only documents touched in roughly the last 30 days, so sample docs stay on the bundled copy, and the app says which lanes came from where.
+**What the live graph taught us (Dec 18, on the demo site).** We first read every lane through relationships. In the Query Builder, reviewers, document editors and assignees from a connector came back as fields on the objects, not as relationships, and authorship through a relationship returned 320 rows there but none when the app ran it. So the app asks for the objects and reads the people off them: 733 code rows, 45 incidents and 37 document rows on the sample. The graph also keeps only documents touched in roughly the last 30 days, so sample docs stay on the bundled copy, and the app says which lanes came from where.
 
 We used the granular `read:graph:<object>:<product>` scopes, one per object type we read, and nothing broader.
 
