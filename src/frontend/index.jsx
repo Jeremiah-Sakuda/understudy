@@ -770,6 +770,7 @@ function Settings({ onChanged }) {
   const [mapText, setMapText] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [refreshResult, setRefreshResult] = useState(null);
+  const [showDetails, setShowDetails] = useState(false);
   const [confirmLive, setConfirmLive] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
   const [suggestNote, setSuggestNote] = useState(null);
@@ -989,14 +990,7 @@ function Settings({ onChanged }) {
 
       <Stack space="space.100">
         <Heading size="small">Sources</Heading>
-        {settings.mode === 'sample' && (
-          <Text>
-            Sample connector:{' '}
-            {!ingest
-              ? 'not connected. Connect "Fernhill sample" under Atlassian Administration, Apps, Connected apps, Understudy, Connections.'
-              : `${ingest.state}, ${ingest.objects.accepted} objects and ${ingest.users.accepted} people loaded ${dateLabel(ingest.finishedAt ?? ingest.startedAt)}.`}
-          </Text>
-        )}
+        {settings.mode === 'sample' && <Text>{ingestLabel(ingest)}</Text>}
         {ingest?.errors?.length > 0 && (
           <SectionMessage appearance="warning" title="Some sample objects were not accepted">
             <Stack space="space.050">
@@ -1006,7 +1000,11 @@ function Settings({ onChanged }) {
             </Stack>
           </SectionMessage>
         )}
-        <Text>Teamwork Graph queries ready: {queries.length ? queries.join(', ') : 'none yet'}.</Text>
+        <Text>
+          {queries.length
+            ? `Understudy reads ${queries.length} Teamwork Graph ${queries.length === 1 ? 'source' : 'sources'}: ${queries.map(sourceName).join(', ')}.`
+            : 'No Teamwork Graph sources are set up in this version of the app, so the bundled sample is used.'}
+        </Text>
         <Inline>
           <LoadingButton isLoading={refreshing} onClick={refresh}>
             Check sources
@@ -1014,16 +1012,67 @@ function Settings({ onChanged }) {
         </Inline>
         {refreshResult && (
           <Stack space="space.050">
-            <Text>{refreshResult.synced ? `Read at ${new Date(refreshResult.syncedAt).toLocaleTimeString()}.` : `Not read: ${refreshResult.reason}.`}</Text>
+            <Text>{refreshResult.synced ? `Read at ${new Date(refreshResult.syncedAt).toLocaleTimeString()}.` : notReadLabel(refreshResult)}</Text>
             {(refreshResult.reports ?? []).map((r) => (
               <Text key={r.name}>
-                {r.name}: {r.error ? r.error : `${r.rows} rows${r.complete ? '' : ', more next time'}`}
+                {sourceName(r.name)}: {r.error ? (r.skipped ? 'not read this time; it goes first next time' : "couldn't be read") : `${r.rows} ${r.rows === 1 ? 'record' : 'records'}${r.complete ? '' : ' so far, the rest next time'}`}.
               </Text>
             ))}
+            {isAdmin && (refreshResult.reports ?? []).some((r) => r.error && !r.skipped) && (
+              <Inline>
+                <Button appearance="subtle" onClick={() => setShowDetails(!showDetails)}>
+                  {showDetails ? 'Hide details' : 'Show details for support'}
+                </Button>
+              </Inline>
+            )}
+            {showDetails &&
+              (refreshResult.reports ?? [])
+                .filter((r) => r.error)
+                .map((r) => (
+                  <Text key={`d-${r.name}`} size="small" color="color.text.subtle">
+                    {r.name}: {r.error}
+                  </Text>
+                ))}
           </Stack>
         )}
       </Stack>
     </Stack>
+  );
+}
+
+const SOURCE_NAMES = {
+  PULL_REQUESTS: 'pull requests (authors and reviewers)',
+  PR_AUTHORS_ATLASSIAN: 'pull requests by Atlassian accounts',
+  DOCUMENTS: 'documents (creators and editors)',
+  CONFLUENCE_CONTRIBUTORS: 'Confluence pages',
+  WORK_ITEMS: 'incidents from other tools',
+};
+const sourceName = (name) => {
+  if (SOURCE_NAMES[name]) return SOURCE_NAMES[name];
+  if (name.startsWith('Jira incidents: ')) return `Jira incidents for ${name.slice(16)}`;
+  if (name.startsWith('probe: ')) return `Check: ${name.slice(7)}`;
+  return name;
+};
+
+const CONNECT_PATH =
+  'Atlassian Administration, your site, Connected apps, Understudy, Connections, Teamwork Graph connectors, then Connect on "Fernhill sample" and accept the terms';
+
+function ingestLabel(ingest) {
+  if (!ingest) return `The sample isn't in Teamwork Graph yet, so the copy bundled with the app is used. To connect it: ${CONNECT_PATH}.`;
+  const when = dateLabel(ingest.finishedAt ?? ingest.startedAt);
+  if (ingest.state === 'running') return `Loading the sample into Teamwork Graph (started ${when}).`;
+  if (ingest.state === 'failed') return `The sample couldn't be loaded into Teamwork Graph (${when}). The bundled copy is used meanwhile.`;
+  return `Sample connected ${when}: ${ingest.objects.accepted} objects and ${ingest.users.accepted} people are in Teamwork Graph.`;
+}
+
+function notReadLabel(r) {
+  return (
+    {
+      'not-connected': `Not read: the sample isn't connected yet. ${CONNECT_PATH}.`,
+      'no-queries': 'Not read: this version of the app has no Teamwork Graph sources set up.',
+      'no-service-map': 'Not read: live data needs a service map first (Data, above).',
+      error: `Not read: something went wrong${r.error ? ` (${r.error.slice(0, 120)})` : ''}. Try again in a few minutes.`,
+    }[r.reason] ?? `Not read (${r.reason}).`
   );
 }
 
@@ -1033,7 +1082,7 @@ function Header({ overview, onRefresh, refreshing }) {
   return (
     <Stack space="space.100">
       <Inline spread="space-between" alignBlock="center">
-        <Heading size="large">Understudy</Heading>
+        <Text>Know who steps in before someone steps away.</Text>
         <Inline space="space.100" alignBlock="center">
           {refreshing && <Text size="small" color="color.text.subtle">Reading the latest data…</Text>}
           <LoadingButton appearance="subtle" isLoading={refreshing} onClick={onRefresh}>
@@ -1041,7 +1090,6 @@ function Header({ overview, onRefresh, refreshing }) {
           </LoadingButton>
         </Inline>
       </Inline>
-      <Text>Know who steps in before someone steps away.</Text>
       {overview?.mode === 'sample' && (
         <Inline space="space.100" alignBlock="center">
           <Lozenge appearance="new">Sample data</Lozenge>

@@ -36,7 +36,12 @@ function Gadget() {
       <Text weight="semibold">
         {d.none + d.single === 0
           ? 'Every lane has at least two people who could step in.'
-          : `${d.none} of ${d.lanes} lanes have nobody who could step in. ${d.single} rest on one person.`}
+          : [
+              d.none ? `${d.none} of ${d.lanes} lanes have nobody who could step in.` : '',
+              d.single ? `${d.single} of ${d.lanes} ${d.single === 1 ? 'rests' : 'rest'} on one person.` : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
       </Text>
       {d.riskiest.length > 0 && (
         <Stack space="space.100">
