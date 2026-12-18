@@ -6,11 +6,13 @@ Teamwork Graph is Understudy's main read path. It's also how the app's sample co
 
 Coverage needs people linked to work in three places at once. Teamwork Graph is the one API that connects a person to pull requests in an external code host, documents and Confluence pages, and work items, so Understudy reads all three lanes through it:
 
-- **Code.** `external_user_created_external_pull_request` and `atlassian_user_created_pull_requests` give authors; `atlassian_user_reviewed_pull_requests` gives reviewers.
-- **Docs.** `atlassian_user_created_documents`, `atlassian_user_updated_documents` and `atlassian_user_contributed_to_confluence_page`.
-- **Incidents.** `atlassian_user_assigned_work_items` for the sample's incident work items. On a live site, JSM incidents are read with JQL.
+- **Code.** One query over `ExternalPullRequest` reads each pull request's `author` and `reviewers`. `atlassian_user_created_pull_requests` adds Atlassian-account authors.
+- **Docs.** One query over `ExternalDocument` reads `author`, `lastEditor` and `collaborators`; `atlassian_user_contributed_to_confluence_page` adds Confluence pages.
+- **Incidents.** One query over `ExternalWorkItem` reads each incident's `assignee`. On a live site, JSM incidents are read with JQL.
 
-Each relationship is a saved Cypher query, run by key with `customQuery` as the signed-in user, 25 rows a page. Results map to services by repository, Confluence space or service path. Docs/TECHNOLOGY.md lists every query and scope.
+Each is a saved Cypher query, run by key with `customQuery` as the signed-in user, 25 rows a page. Results map to services by repository, Confluence space or service path. Docs/TECHNOLOGY.md lists every query and scope.
+
+**What the live graph taught us (Dec 18, on the demo site).** We first read every lane through relationships. In the Query Builder, reviewers, document editors and assignees from a connector came back as fields on the objects, not as relationships, and authorship through a relationship returned 320 rows there but none when the app ran it. So the app asks for the objects and reads the people off them: 733 code rows, 45 incidents and 27 document rows on the sample. The graph also keeps only documents touched in roughly the last 30 days, so sample docs stay on the bundled copy, and the app says which lanes came from where.
 
 We used the granular `read:graph:<object>:<product>` scopes, one per object type we read, and nothing broader.
 

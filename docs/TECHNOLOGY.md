@@ -55,17 +55,17 @@ There is no `permissions.external` block: the app makes no calls outside Atlassi
 
 ## Teamwork Graph queries
 
-Each query is saved once against the app and run by key with `customQuery` (as the current user, 25 rows a page, following `pageInfo.endCursor`). Each returns a person `u` and an artifact `x`.
+Each query is saved once against the app and run by key with `customQuery` (as the current user, 25 rows a page, following `pageInfo.endCursor`, operation `Understudy_coverageQuery`). Relationship queries return a person `u` and an artifact `x`. Object queries return only `x`, carry their own field selection, and read people from the object's fields, because for connector data those are fields rather than relationships, and outside users as a relationship's `u` are dropped when an app runs the query.
 
-| Name | Lane | Cypher |
-|---|---|---|
-| `PR_AUTHORS` | code | `MATCH (u)-[:external_user_created_external_pull_request]->(x:ExternalPullRequest) RETURN u, x` |
-| `PR_AUTHORS_ATLASSIAN` | code | `MATCH (u:AtlassianUser)-[:atlassian_user_created_pull_requests]->(x:ExternalPullRequest) RETURN u, x` |
-| `PR_REVIEWERS` | code | `MATCH (u)-[:atlassian_user_reviewed_pull_requests]->(x:ExternalPullRequest) RETURN u, x` |
-| `DOC_CREATORS` | docs | `MATCH (u)-[:atlassian_user_created_documents]->(x:ExternalDocument) RETURN u, x` |
-| `DOC_EDITORS` | docs | `MATCH (u)-[:atlassian_user_updated_documents]->(x:ExternalDocument) RETURN u, x` |
-| `CONFLUENCE_CONTRIBUTORS` | docs | `MATCH (u:AtlassianUser)-[:atlassian_user_contributed_to_confluence_page]->(x:ConfluencePage) RETURN u, x` |
-| `WORK_ITEM_ASSIGNEES` | incidents | `MATCH (u)-[:atlassian_user_assigned_work_items]->(x:ExternalWorkItem) RETURN u, x` |
+| Name | Fills | Cypher | People from |
+|---|---|---|---|
+| `PULL_REQUESTS` | code: authors, reviewers | `MATCH (x:ExternalPullRequest) RETURN x` | `author` (or `createdBy`), `reviewers[].user` |
+| `PR_AUTHORS_ATLASSIAN` | code: authors | `MATCH (u:AtlassianUser)-[:atlassian_user_created_pull_requests]->(x:ExternalPullRequest) RETURN u, x` | `u` |
+| `DOCUMENTS` | docs: creators, editors | `MATCH (x:ExternalDocument) RETURN x` | `author`; `lastEditor`, `collaborators` |
+| `CONFLUENCE_CONTRIBUTORS` | docs: editors | `MATCH (u:AtlassianUser)-[:atlassian_user_contributed_to_confluence_page]->(x:ConfluencePage) RETURN u, x` | `u` |
+| `WORK_ITEMS` | incidents | `MATCH (x:ExternalWorkItem) RETURN x` | `assignee` |
+
+Pull request `status` is aliased (`prStatus`) because it is an enum there and a string on work items. If every query fails, Check sources adds one-page probes (Atlassian data only, no user fields, ids only) so the report shows what the gateway objects to.
 
 Artifacts map to services by repository path, Confluence space or service id in their URL, using the service map. Live-mode incidents come from one JQL per service through the Jira REST API, because JSM incidents are native Jira work items.
 
