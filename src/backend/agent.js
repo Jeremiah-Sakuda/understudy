@@ -131,7 +131,7 @@ async function auditPlan(dataset, query, how, context, payload) {
     accountId: askerOf(context, payload),
     action: 'what-if',
     subject: `${found.people.map((p) => p.name).join(', ')} (${how})`,
-  }).catch(() => {});
+  }).catch((err) => console.warn('audit write failed:', String(err?.message ?? err)));
 }
 
 export async function coverageAction(payload) {

@@ -222,7 +222,7 @@ export async function whatIf({ personId: requested, reason, from, to }, { accoun
     subject: `${personName(dataset, personId)}${absence ? ` (${absence})` : ''}`,
     // Adjusting the reason or dates for the same people updates one entry instead of adding many.
     sameAs: personName(dataset, personId),
-  }).catch(() => {});
+  }).catch((err) => console.warn('audit write failed:', String(err?.message ?? err)));
   const sim = simulateAbsence(dataset, personId);
   const plan = planHandovers(dataset, { absentPersonId: personId });
   return {
@@ -354,7 +354,7 @@ export async function getSettingsView() {
   const projects = await listProjects().catch(() => []);
   let audit = [];
   if (admin) {
-    audit = await listAudit(20).catch(() => []);
+    audit = await listAudit(20).catch((err) => (console.warn('audit read failed:', String(err?.message ?? err)), []));
     const names = await lookupUsers([...new Set(audit.map((a) => a.accountId).filter(Boolean))]).catch(() => new Map());
     audit = audit.map((a) => ({ at: a.at, action: a.action, subject: a.subject, by: names.get(a.accountId) ?? 'Someone' }));
   }
