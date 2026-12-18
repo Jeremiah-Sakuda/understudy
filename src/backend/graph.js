@@ -216,7 +216,7 @@ export async function runSavedQuery(q, { budgetMs = 8000, maxPages = 40 } = {}) 
       const res = await api.asUser().requestTeamworkGraph(query, { queryKey: q.queryKey, queryParams: {}, after });
       const json = await res.json();
       if (json.errors?.length) {
-        report.error = json.errors.map((e) => e.extensions?.code ?? e.message).join(', ');
+        report.error = json.errors.map((e) => [e.extensions?.code, e.message].filter(Boolean).join(': ')).join('; ');
         break;
       }
       const conn = json.data?.customQuery;
