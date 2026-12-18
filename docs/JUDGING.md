@@ -202,3 +202,58 @@ Tech rose most: all three credited the live-graph findings (people as fields, th
   - The agent says "absence planning", counts as "one person" and "nobody", and has five things it helps with.
   - The OPS-space conversation starter is gone.
 - **Docs:** 53 tests; "10 of the last 14" in the video, description and PRD; five actions in RULES.md; the docs window in METHOD.md; settled assumptions removed from the by-hand list; install prerequisites and connector terms.
+
+## Round 5, commit 95b4c38
+
+| Judge | Tech | Design | Impact | Innovation | Presentation | Mean |
+|---|---|---|---|---|---|---|
+| 1 | 8.9 | 7.8 | 7.6 | 7.5 | 7.9 | 7.9 |
+| 2 | 8.5 | 7.8 | 7.9 | 7.5 | 8.2 | 8.0 |
+| 3 | 8.3 | 8.0 | 7.8 | 7.4 | 7.9 | 7.9 |
+| **Panel** | **8.57** | **7.87** | **7.77** | **7.47** | **8.00** | **7.93** (+0.10) |
+
+Bonus competitiveness (panel average): Teamwork Graph 8.7, Agents 8.0, MCP 7.2, Marketplace 6.2.
+
+All three judges confirmed every round-4 finding fixed in code. The only exception was the sample-mode docs merge, which is disclosed on the page rather than changed. Their new findings were mostly in the new live-read and alert code:
+
+- **Judges 1 and 2:**
+  - A drop in a partial lane was filtered out of tonight's alert, but the whole snapshot still became the baseline, so the drop was never reported.
+  - Open incidents read from the graph got resolution credit.
+  - The Jira incident searches ran one after another outside the time budget, and a cut-short search reported itself complete.
+- **Judge 2:**
+  - A read in which every query failed still stamped the data as fresh.
+  - Untyped work items and loose title matches could be counted as incidents.
+  - The resume, partial-lane and alert logic had no tests.
+- **Judge 1:**
+  - The page's handover plan and create calls weren't audited.
+  - The agent labelled MCP calls "through Rovo".
+  - Docs drift: document counts, "what-if" in the bonus docs, the PRD's three gaps.
+- **Judge 3:**
+  - The alert docs still described the old default-space behaviour.
+  - Settings showed alerts as on even with no alert space.
+  - "What-if" remained in the Marketplace privacy text.
+  - The agent opened coverage answers with a raw number.
+  - "Saved." appeared only at the top of Settings.
+
+### Changes after round 5
+
+- **Alerts:**
+  - Untrusted lanes and cells keep their old baseline (`trustedDiff`), so a drop is reported once it is confirmed rather than lost.
+  - Staleness is the oldest lane read in full (`laneReadAt`, `dataAgeDays`), and the "data is old" note is keyed on that time, so it posts once.
+- **Live reads:**
+  - Jira incident searches run in parallel under a 7-second deadline.
+  - A search that fails, times out or hits the cap leaves only that service's incidents partial (`partialCells`), keeping its previous incidents.
+  - Graph reads keep their cursor after an error too.
+  - In sample mode, a throttled read keeps the last good graph read per lane instead of falling back to the bundled copy.
+- **Incidents from the graph:** only subtype `INCIDENT`, matched to services by whole words, with resolution credit only for resolved items.
+- **Audit:**
+  - The page's handover plan for a person refreshes that person's audit entry.
+  - Creating items for a person adds a "created handover items" entry with the count and space.
+  - Agent and MCP entries say "through Rovo or MCP".
+- **Settings:**
+  - "Saved." appears beside the section that changed.
+  - A warning appears when alerts are on with no alert space.
+  - An admin's first handover space becomes the alert space.
+- **Agent:** coverage answers open with "ledger's weakest lane is code: only one person could step in."
+- **Tests:** 58. New ones cover resuming from a saved cursor against a fake gateway, the query-to-lane mapping, an alert drop surviving a partial night, a single untrusted cell, and data age.
+- **Docs:** the alert space everywhere alerts are described, the absence-planning wording in the bonus and Marketplace docs, 37 document rows, and the built demo's four gaps in the PRD.
