@@ -110,7 +110,8 @@ export const GRAPH_QUERIES = {
 /** The result keys a query fills: its emit keys, or its own name. */
 export const resultKeys = (name, q) => (q.emit ? Object.keys(q.emit) : [name]);
 
-export function customQueryFor(fields = NODE_FIELDS) {
+export function customQueryFor(fields = NODE_FIELDS, { idsOnly = false } = {}) {
+  const value = idsOnly ? '... on CypherQueryResultNode { id }' : `... on CypherQueryResultNode { id data { ${fields} } }`;
   return `
 query Understudy_coverageQuery($queryKey: String!, $queryParams: CypherRequestParams, $after: String) {
   customQuery(queryKey: $queryKey, queryParams: $queryParams, first: 25, after: $after) {
@@ -120,7 +121,7 @@ query Understudy_coverageQuery($queryKey: String!, $queryParams: CypherRequestPa
           key
           value {
             __typename
-            ... on CypherQueryResultNode { id data { ${fields} } }
+            ${value}
           }
         }
       }
@@ -273,4 +274,35 @@ export async function readGraph({ only, totalBudgetMs = 20000 } = {}) {
     reports.push(report);
   }
   return { results, reports, configured: queries.map((q) => q.name) };
+}
+
+/**
+ * When every query fails, these one-page probes each change one thing, so the reports say
+ * what the gateway objects to: Atlassian-only data, no user fields, ids only, no params.
+ */
+export async function probeGraph(env = process.env) {
+  const probes = [];
+  const add = (name, key, fields, opts = {}) => key && probes.push({ name, key, fields, opts });
+  add('probe: Confluence contributors (Atlassian data only)', env.TWG_Q_CONFLUENCE_CONTRIBUTORS, NODE_FIELDS);
+  add('probe: work items, no user fields', env.TWG_Q_WORK_ITEMS, '__typename ... on ExternalWorkItem { displayName externalId }');
+  add('probe: work items, ids only', env.TWG_Q_WORK_ITEMS, '', { idsOnly: true });
+  add('probe: work items, ids only, no params', env.TWG_Q_WORK_ITEMS, '', { idsOnly: true, noParams: true });
+  const reports = [];
+  for (const p of probes) {
+    const report = { name: p.name, rows: 0, complete: false, error: null };
+    try {
+      const vars = p.opts.noParams ? { queryKey: p.key } : { queryKey: p.key, queryParams: {} };
+      const res = await api.asUser().requestTeamworkGraph(customQueryFor(p.fields, p.opts), vars);
+      const json = await res.json();
+      if (json.errors?.length) report.error = json.errors.map((e) => [e.extensions?.code, e.message?.slice(0, 160)].filter(Boolean).join(': ')).join('; ');
+      else {
+        report.rows = json.data?.customQuery?.edges?.length ?? 0;
+        report.complete = true;
+      }
+    } catch (err) {
+      report.error = String(err?.message ?? err);
+    }
+    reports.push(report);
+  }
+  return reports;
 }

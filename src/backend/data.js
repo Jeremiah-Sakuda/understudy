@@ -2,7 +2,7 @@ import fernhill from '../sample/fernhill.data.js';
 import { rebaseDataset } from '../engine/index.js';
 import { datasetFromGraph, incidentsFromJira, mergeSampleWithGraph } from './assemble.js';
 import { getCachedDataset, listHandovers, saveCachedDataset } from './db.js';
-import { readGraph } from './graph.js';
+import { readGraph, probeGraph } from './graph.js';
 import { lookupUsers, searchIncidents } from './jira.js';
 import { getIngestStatus } from './connector.js';
 
@@ -65,6 +65,7 @@ async function syncSample() {
     only: ['PR_AUTHORS', 'PR_REVIEWERS', 'DOC_CREATORS', 'DOC_EDITORS', 'WORK_ITEM_ASSIGNEES'],
   });
   if (!configured.length) return { synced: false, reason: 'no-queries', reports };
+  if (reports.length && reports.every((r) => r.error)) reports.push(...(await probeGraph()));
   const fromGraph = datasetFromGraph(results, fernhill.services);
   const syncedAt = await saveCachedDataset(SAMPLE_GRAPH, { anchor: ingest.anchor, dataset: fromGraph, reports });
   return {
