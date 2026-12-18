@@ -142,3 +142,63 @@ The judges verified the round-2 fixes in code. What they raised next:
 - **Backtest:** reports the naive "top handler so far" baseline, which beats Understudy at predicting the next handler (37% against 27%). METHOD.md says plainly that this isn't the question Understudy answers.
 - **Evidence window:** opens with "Most often on it: Maya Lindqvist (10 of 14)". The video and the description quote it (corrected in round 4; until then the voiceover still said nine of eleven).
 - **Copy:** "absence planning" everywhere, an empty state, "Saved." feedback, plainer payoff text, named table headers, and Close no longer primary.
+
+## Round 4, commit 8343a64: the integrated product
+
+The panel scored the app as deployed and running on a real site: the sample connector loads 410 objects and 12 people into Teamwork Graph with no rejections, and Check sources reads 733 code rows, 45 incidents and 27 document rows back through the saved queries. The judges were told again not to penalize missing material (video, screenshots, listing) or by-hand steps.
+
+| Judge | Tech | Design | Impact | Innovation | Presentation | Mean |
+|---|---|---|---|---|---|---|
+| 1 | 8.7 | 7.6 | 7.5 | 7.5 | 7.8 | 7.8 |
+| 2 | 8.4 | 7.7 | 7.8 | 7.5 | 8.1 | 7.9 |
+| 3 | 8.2 | 7.8 | 7.7 | 7.4 | 7.8 | 7.8 |
+| **Panel** | **8.43** | **7.70** | **7.67** | **7.47** | **7.90** | **7.83** (+0.16) |
+
+Bonus competitiveness (panel average): Teamwork Graph 8.6, Agents 7.9, MCP 7.0, Marketplace 6.0.
+
+Tech rose most: all three credited the live-graph findings (people as fields, the gateway's naming and page rules, rate-limit handling) and the per-lane source line. What they raised:
+
+- **Judge 1:**
+  - One person seen as a code-host user and as an Atlassian account became two people.
+  - Absence plans through the agent and MCP weren't audited.
+  - Reviewer suggestions ignored the absence-planning switch.
+  - Any user could move where alerts go.
+  - Live mode never read incidents from the graph.
+  - "More next time" was promised, but every read started again from page 1.
+- **Judge 2:**
+  - The same unsaved cursor.
+  - A partial read overwrote the cache, so a skipped query looked like a drop and could raise a false alert.
+  - Nightly alerts ran on live data that only refreshes when someone opens the page.
+  - Page collaborators got the page's latest edit date, which could even promote practice to full credit.
+  - A candidate nobody had worked near was picked alphabetically without saying so.
+- **Judge 3:**
+  - The title showed twice.
+  - Settings showed raw query keys and reason codes.
+  - The source line didn't say why docs came from the bundled copy.
+  - The agent and skill still said "what-if".
+  - The voiceover's "nine of eleven" didn't match the screen's "10 of 14".
+  - The install guide missed the connector terms and a space prerequisite.
+
+### Changes after round 4
+
+- **Live reads:**
+  - Each query saves its cursor and rows, and the next read resumes there, with unfinished queries going first.
+  - A lane whose read was partial keeps the previous read instead of shrinking.
+  - People who share an email become one person, keyed by the Atlassian account.
+  - Graph incidents fill services without an incident JQL.
+  - Collaborators are dated by the page's creation and the last editor by its update.
+- **Privacy:**
+  - Absence plans through Rovo or MCP (simulate, draft, create, reviewers with someone away) go into the audit log with the asker's account.
+  - With absence planning off, reviewer suggestions give a count only.
+  - Alerts go to an alert space that only an admin sets, and the watch item is created only by an admin.
+- **Alerts:**
+  - Lanes with a partial read or no source are left out.
+  - On live data older than a day and a half, the nightly job posts one "data is N days old" note instead of drops.
+- **Suggestions:** a pick with no exposure to the service is labelled as a default, in the page and the agent.
+- **UI and copy:**
+  - The app's own title is gone, so the tagline sits beside "Read latest data".
+  - Settings names sources in words ("pull requests (authors and reviewers): 733 records") with raw errors behind "Show details for support", for admins.
+  - The source line explains the 30-day docs window.
+  - The agent says "absence planning", counts as "one person" and "nobody", and has five things it helps with.
+  - The OPS-space conversation starter is gone.
+- **Docs:** 53 tests; "10 of the last 14" in the video, description and PRD; five actions in RULES.md; the docs window in METHOD.md; settled assumptions removed from the by-hand list; install prerequisites and connector terms.
