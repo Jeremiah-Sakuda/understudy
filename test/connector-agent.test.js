@@ -46,7 +46,7 @@ test('every object has the fields the connector API requires', () => {
 test('the agent answers the demo questions from the same engine', () => {
   assert.equal(findPerson(fernhill, 'maya')?.id, 'fh-maya');
   const ledger = describeServiceCoverage(fernhill, 'ledger', { now: NOW });
-  assert.match(ledger, /ledger has a coverage of 1/);
+  assert.match(ledger, /ledger's weakest lane is .*: only one person could step in/);
   assert.match(ledger, /Code: 1 person could step in \(Maya Lindqvist\)/);
   assert.doesNotMatch(ledger, /\d\.\d/, 'no weights in agent answers');
 

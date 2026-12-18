@@ -76,6 +76,12 @@ async function syncSample() {
   };
 }
 
+/** Lanes whose graph query (by report name) didn't finish. Jira reports are per service, not here. */
+export function graphPartialLanes(incompleteNames) {
+  const LANE_OF = { code: ['PR_', 'PULL_'], docs: ['DOC', 'CONFLUENCE'], incidents: ['WORK_ITEM'] };
+  return Object.keys(LANE_OF).filter((lane) => incompleteNames.some((n) => LANE_OF[lane].some((pre) => n.startsWith(pre))));
+}
+
 async function syncLive(settings) {
   const services = settings.serviceMap ?? [];
   if (!services.length) return { synced: false, reason: 'no-service-map', reports: [] };
@@ -85,25 +91,42 @@ async function syncLive(settings) {
   const { results, reports, progress: nextProgress } = await readGraph({
     progress,
     only: ['PR_AUTHORS_ATLASSIAN', 'PR_AUTHORS', 'PR_REVIEWERS', 'CONFLUENCE_CONTRIBUTORS', 'DOC_CREATORS', 'DOC_EDITORS', 'WORK_ITEM_ASSIGNEES'],
-    totalBudgetMs: 14000,
+    totalBudgetMs: 12000,
   });
   await saveCachedDataset(PROGRESS, { progress: nextProgress });
   const fromGraph = datasetFromGraph(results, services);
 
   // Services with an incident JQL read Jira; the rest fall back to incidents in the graph
   // (an outside incident tool feeding Teamwork Graph, as the sample connector does).
+  // They run in parallel under one deadline, so the whole read stays inside Forge's time limit;
+  // a service whose search failed, timed out or hit the cap keeps its previous incidents.
   const issuesByService = {};
-  for (const s of services) {
-    if (!s.incidentJql) continue;
-    try {
-      issuesByService[s.id] = await searchIncidents(s.incidentJql);
-      reports.push({ name: `Jira incidents: ${s.id}`, rows: issuesByService[s.id].length, complete: true });
-    } catch (err) {
-      reports.push({ name: `Jira incidents: ${s.id}`, rows: 0, error: String(err.message ?? err) });
-    }
-  }
+  const partialCells = [];
+  const JIRA_BUDGET_MS = 7000;
+  const timeout = new Promise((resolve) => setTimeout(() => resolve('timeout'), JIRA_BUDGET_MS));
+  await Promise.all(
+    services
+      .filter((s) => s.incidentJql)
+      .map(async (s) => {
+        const name = `Jira incidents: ${s.id}`;
+        try {
+          const res = await Promise.race([searchIncidents(s.incidentJql), timeout]);
+          if (res === 'timeout') {
+            reports.push({ name, rows: 0, skipped: true, error: 'Out of time; read again next time' });
+            partialCells.push(`${s.id}:incidents`);
+            return;
+          }
+          issuesByService[s.id] = res.issues;
+          reports.push({ name, rows: res.issues.length, complete: !res.capped });
+          if (res.capped) partialCells.push(`${s.id}:incidents`);
+        } catch (err) {
+          reports.push({ name, rows: 0, error: String(err.message ?? err) });
+          partialCells.push(`${s.id}:incidents`);
+        }
+      }),
+  );
   const fromJira = incidentsFromJira(issuesByService);
-  const jiraServices = new Set(Object.keys(issuesByService));
+  const jiraServices = new Set(services.filter((s) => s.incidentJql).map((s) => s.id));
   const graphIncidents = fromGraph.incidents.filter((i) => !jiraServices.has(i.serviceId));
 
   const people = new Map();
@@ -125,23 +148,43 @@ async function syncLive(settings) {
 
   // A query that ran out of time, failed, or was skipped leaves its lane partial. That lane
   // keeps the previous read rather than shrinking, and the page says it is partial.
-  const LANE_OF = { code: ['PR_', 'PULL_'], docs: ['DOC', 'CONFLUENCE'], incidents: ['WORK_ITEM', 'Jira incidents'] };
+  // Jira reads are partial per service (partialCells); graph queries per lane.
   const incomplete = reports.filter((r) => !r.complete).map((r) => r.name);
-  const partialLanes = Object.keys(LANE_OF).filter((lane) => incomplete.some((n) => LANE_OF[lane].some((pre) => n.startsWith(pre))));
-  const previous = partialLanes.length ? (await getCachedDataset(LIVE))?.dataset : null;
+  const partialLanes = graphPartialLanes(incomplete);
+  const before = partialLanes.length || partialCells.length ? await getCachedDataset(LIVE) : null;
+  const previous = before?.dataset;
   if (previous) {
-    const kept = keepLanes(dataset, previous, partialLanes);
+    let kept = keepLanes(dataset, previous, partialLanes);
+    const cellServices = new Set(partialCells.map((c) => c.split(':')[0]));
+    if (cellServices.size && !partialLanes.includes('incidents')) {
+      kept = {
+        ...kept,
+        incidents: [
+          ...kept.incidents.filter((i) => !cellServices.has(i.serviceId)),
+          ...(previous.incidents ?? []).filter((i) => cellServices.has(i.serviceId)),
+        ],
+      };
+    }
     if (kept !== dataset) {
       const ids = new Set(dataset.people.map((p) => p.id));
       dataset = { ...kept, people: [...dataset.people, ...(previous.people ?? []).filter((p) => !ids.has(p.id))] };
     }
   }
+  // When each lane was last read in full: alerts judge staleness by the oldest, so a read in
+  // which every query failed doesn't look fresh.
+  const nowIso = new Date().toISOString();
+  const prevReadAt = before?.provenance?.laneReadAt ?? {};
+  const laneReadAt = Object.fromEntries(
+    ['code', 'docs', 'incidents'].map((l) => [l, partialLanes.includes(l) ? prevReadAt[l] ?? before?.syncedAt ?? null : nowIso]),
+  );
   const provenance = {
     code: dataset.pullRequests.length ? 'graph' : 'none',
     docs: dataset.pages.length ? 'graph' : 'none',
     incidents: fromJira.incidents.length ? (graphIncidents.length ? 'jira+graph' : 'jira') : dataset.incidents.length ? 'graph' : 'none',
     incomplete,
     partialLanes,
+    partialCells,
+    laneReadAt,
   };
   const syncedAt = await saveCachedDataset(LIVE, { dataset, provenance, reports });
   return { synced: true, syncedAt, reports, provenance };

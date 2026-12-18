@@ -3,11 +3,13 @@ import {
   LANE_LABELS,
   computeCoverage,
   coverageState,
+  dataAgeDays,
   diffSnapshots,
   evidenceFor,
   planHandovers,
   simulateAbsence,
   toSnapshot,
+  trustedDiff,
 } from '../engine/index.js';
 import { getIngestStatus } from './connector.js';
 import { loadDataset, syncAsUser } from './data.js';
@@ -238,11 +240,18 @@ export async function whatIf({ personId: requested, reason, from, to }, { accoun
   };
 }
 
-export async function getPlan({ personId: requested } = {}) {
+export async function getPlan({ personId: requested } = {}, { accountId } = {}) {
   const settings = await getSettings();
   const personId = awayIds(requested);
   if (personId) await requireWhatIf(settings);
   const { dataset } = await loadDataset(settings);
+  // Every way of planning someone's absence is logged, not only the page's absence tab.
+  if (personId) {
+    const name = personName(dataset, personId);
+    await addAudit({ accountId, action: 'what-if', subject: `${name} (handover plan)`, sameAs: name, keepSubject: true }).catch((err) =>
+      console.warn('audit write failed:', String(err?.message ?? err)),
+    );
+  }
   const plan = planHandovers(dataset, { absentPersonId: personId });
   return { personId, plan, code: planCode(plan) };
 }
@@ -266,7 +275,7 @@ export function planCode(plan) {
   return h.toString(36).toUpperCase().padStart(7, '0').slice(-6);
 }
 
-export async function createHandovers({ proposalIds, personId: requested, projectKey, absence, expectCode }) {
+export async function createHandovers({ proposalIds, personId: requested, projectKey, absence, expectCode }, { accountId, via = '' } = {}) {
   const settings = await getSettings();
   const personId = awayIds(requested);
   if (personId) await requireWhatIf(settings);
@@ -321,7 +330,19 @@ export async function createHandovers({ proposalIds, personId: requested, projec
       failed.push({ proposalId: p.id, error: String(err.message ?? err) });
     }
   }
-  if (!settings.projectKey && created.length) await saveSettings({ projectKey: key });
+  if (!settings.projectKey && created.length) {
+    // The first space anyone creates items in becomes the default. If an admin did it and no
+    // alert space is set, alerts go there too, so the nightly check has somewhere to post.
+    const admin = !settings.alertProjectKey && (await isJiraAdmin().catch(() => false));
+    await saveSettings({ projectKey: key, ...(admin ? { alertProjectKey: key } : {}) });
+  }
+  if (personId && created.length) {
+    await addAudit({
+      accountId,
+      action: 'handover',
+      subject: `${personName(dataset, personId)}: ${created.length} handover ${created.length === 1 ? 'item' : 'items'} in ${key}${via}`,
+    }).catch((err) => console.warn('audit write failed:', String(err?.message ?? err)));
+  }
   return { created, failed };
 }
 
@@ -558,15 +579,17 @@ export async function postCoverageAlerts(now = Date.now()) {
   // Live data is read as a person (the graph needs a user), so it only refreshes when someone
   // opens Understudy. Old data would decay into false drops: say it is old once, and wait.
   if (settings.mode === 'live') {
-    const days = syncedAt ? (now - Date.parse(syncedAt)) / 86400000 : Infinity;
+    const days = dataAgeDays(provenance, syncedAt, now);
     if (days > 1.5) {
-      if (!syncedAt || settings.staleNoticeFor === syncedAt) return { posted: false, stale: true };
+      // One notice per stale read: keyed on the oldest lane's read time, which a failing read doesn't move.
+      const staleKey = Number.isFinite(days) ? new Date(now - days * 86400000).toISOString() : null;
+      if (!staleKey || settings.staleNoticeFor === staleKey) return { posted: false, stale: true };
       try {
         const key = await post([
           `Understudy's data was last read ${Math.floor(days)} days ago, so tonight's check was skipped rather than report drops that may not be real.`,
           'Open Understudy in Jira to read the latest data; checks resume the next night.',
         ]);
-        await saveSettings({ staleNoticeFor: syncedAt, watchIssueKey: key, alertError: null });
+        await saveSettings({ staleNoticeFor: staleKey, watchIssueKey: key, alertError: null });
         return { posted: true, stale: true, issueKey: key };
       } catch (err) {
         return fail(err);
@@ -581,10 +604,15 @@ export async function postCoverageAlerts(now = Date.now()) {
   const current = toSnapshot(computeCoverage(dataset));
   const baseline = settings.alertBaseline?.mode === settings.mode ? settings.alertBaseline.snapshot : null;
   // A lane whose last read was partial, or that has no source at all, can't be trusted to have dropped.
-  const untrusted = new Set([...(provenance.partialLanes ?? []), ...['code', 'incidents', 'docs'].filter((l) => provenance[l] === 'none')]);
-  const changes = diffSnapshots(baseline, current).filter((c) => !untrusted.has(c.lane));
+  const untrusted = new Set([
+    ...(provenance.partialLanes ?? []),
+    ...(provenance.partialCells ?? []),
+    ...['code', 'incidents', 'docs'].filter((l) => provenance[l] === 'none'),
+  ]);
+  // Untrusted cells keep their old baseline, so a drop hidden tonight is still reported later.
+  const { changes, nextBaseline } = trustedDiff(baseline, current, untrusted);
   const lines = alertLines(changes, dataset.services);
-  const advance = (extra = {}) => saveSettings({ alertBaseline: { mode: settings.mode, snapshot: current }, alertError: null, ...extra });
+  const advance = (extra = {}) => saveSettings({ alertBaseline: { mode: settings.mode, snapshot: nextBaseline }, alertError: null, ...extra });
   if (!lines.length) {
     await advance();
     return { posted: false };

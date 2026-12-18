@@ -213,7 +213,9 @@ export const isRateLimited = (errors) =>
  * Runs one saved query to the end (or until the budget runs out) and returns its rows by
  * result key, plus what happened, for the data-sources panel.
  */
-export async function runSavedQuery(q, { budgetMs = 8000, maxPages = 40, resume = null } = {}) {
+const asUserRequest = (query, vars) => api.asUser().requestTeamworkGraph(query, vars);
+
+export async function runSavedQuery(q, { budgetMs = 8000, maxPages = 40, resume = null, request = asUserRequest } = {}) {
   const started = Date.now();
   const byKey = Object.fromEntries(resultKeys(q.name, q).map((k) => [k, [...(resume?.byKey?.[k] ?? [])]]));
   const report = { name: q.name, pages: 0, rows: 0, complete: false, error: null, resumed: Boolean(resume?.after) };
@@ -223,7 +225,7 @@ export async function runSavedQuery(q, { budgetMs = 8000, maxPages = 40, resume 
   let retries = 0;
   try {
     while (report.pages < maxPages && Date.now() - started < budgetMs) {
-      const res = await api.asUser().requestTeamworkGraph(query, { queryKey: q.queryKey, queryParams: {}, after });
+      const res = await request(query, { queryKey: q.queryKey, queryParams: {}, after });
       const json = await res.json();
       if (json.errors?.length && isRateLimited(json.errors) && retries < 2 && Date.now() - started + 2500 < budgetMs) {
         // The gateway asks for a short delay when its permission checks are busy.
@@ -255,8 +257,9 @@ export async function runSavedQuery(q, { budgetMs = 8000, maxPages = 40, resume 
     report.error = String(err?.message ?? err);
   }
   report.rows = Object.values(byKey).reduce((n, r) => n + r.length, 0);
-  // Where to pick up next time: only when the read stopped for time, not on an error.
-  const progress = !report.complete && !report.error && after ? { after, byKey } : null;
+  // Where to pick up next time, including after an error: the rows already read are valid, and
+  // the next read retries from the page that failed instead of from page 1.
+  const progress = !report.complete && after ? { after, byKey } : null;
   return { byKey, report, progress };
 }
 
@@ -264,8 +267,8 @@ export async function runSavedQuery(q, { budgetMs = 8000, maxPages = 40, resume 
  * Runs every configured query (as the current user) and returns their rows by query name.
  * Total time is capped so a resolver call stays within Forge's limit.
  */
-export async function readGraph({ only, totalBudgetMs = 20000, progress = {} } = {}) {
-  const all = configuredQueries().filter((q) => !only || resultKeys(q.name, q).some((k) => only.includes(k)));
+export async function readGraph({ only, totalBudgetMs = 20000, progress = {}, request, env, maxPages } = {}) {
+  const all = configuredQueries(env).filter((q) => !only || resultKeys(q.name, q).some((k) => only.includes(k)));
   // Queries that were skipped or cut short last time go first, so no lane starves.
   const queries = [...all.filter((q) => progress[q.name]), ...all.filter((q) => !progress[q.name])];
   const started = Date.now();
@@ -279,7 +282,7 @@ export async function readGraph({ only, totalBudgetMs = 20000, progress = {} } =
       nextProgress[q.name] = progress[q.name] ?? { after: null, byKey: {} };
       continue;
     }
-    const { byKey, report, progress: p } = await runSavedQuery(q, { budgetMs: Math.min(left, 8000), resume: progress[q.name] });
+    const { byKey, report, progress: p } = await runSavedQuery(q, { budgetMs: Math.min(left, 8000), resume: progress[q.name], request, ...(maxPages ? { maxPages } : {}) });
     for (const [key, rows] of Object.entries(byKey)) results[key] = [...(results[key] ?? []), ...rows];
     reports.push(report);
     if (p) nextProgress[q.name] = p;

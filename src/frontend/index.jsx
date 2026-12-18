@@ -791,7 +791,7 @@ function Settings({ onChanged }) {
     setSaved(false);
     try {
       await call('updateSettings', patch);
-      setSaved(true);
+      setSaved(Object.keys(patch)[0]);
       load();
       onChanged();
     } catch (err) {
@@ -843,14 +843,9 @@ function Settings({ onChanged }) {
   return (
     <Stack space="space.400">
       <ErrorMessage error={error} />
-      {saved && !saving && (
-        <Text size="small" color="color.text.success">
-          Saved.
-        </Text>
-      )}
 
       <Stack space="space.100">
-        <Heading size="small">Default Jira space</Heading>
+        <SectionHead title="Default Jira space" saved={!saving && ["projectKey"].includes(saved)} />
         <Label labelFor="settings-project">Handover work items go here unless you choose another space</Label>
         <Select
           inputId="settings-project"
@@ -862,7 +857,7 @@ function Settings({ onChanged }) {
       </Stack>
 
       <Stack space="space.100">
-        <Heading size="small">Data</Heading>
+        <SectionHead title="Data" saved={!saving && ["mode"].includes(saved)} />
         <RadioGroup
           name="mode"
           isDisabled={!isAdmin || saving}
@@ -902,7 +897,7 @@ function Settings({ onChanged }) {
 
       {settings.mode === 'live' && (
         <Stack space="space.100">
-          <Heading size="small">Service map</Heading>
+          <SectionHead title="Service map" saved={!saving && ["serviceMap"].includes(saved)} />
           <Text>
             List each service with the repositories, the JQL that finds its incidents, and the Confluence spaces that document it.
           </Text>
@@ -927,7 +922,7 @@ function Settings({ onChanged }) {
       )}
 
       <Stack space="space.100">
-        <Heading size="small">Alerts</Heading>
+        <SectionHead title="Alerts" saved={!saving && ["alertsEnabled","alertProjectKey"].includes(saved)} />
         <Toggle
           id="alerts-toggle"
           label="Comment in Jira when a lane drops to one person or nobody"
@@ -950,6 +945,15 @@ function Settings({ onChanged }) {
           half the check says so instead of reporting drops.
         </Text>
         {settings.watchIssueKey && <Inline>{issueLink(settings.watchIssueKey)}</Inline>}
+        {settings.alertsEnabled !== false && !settings.alertProjectKey && (
+          <SectionMessage appearance="warning" title="Alerts have nowhere to go yet">
+            <Text>
+              {isAdmin
+                ? 'Alerts are on but no alert space is chosen, so nothing will be posted. Choose an alert space above.'
+                : 'Alerts are on but an admin hasn\'t chosen an alert space yet, so nothing will be posted.'}
+            </Text>
+          </SectionMessage>
+        )}
         {settings.alertError && (
           <SectionMessage appearance="warning" title="Alerts need attention">
             <Text>
@@ -960,7 +964,7 @@ function Settings({ onChanged }) {
       </Stack>
 
       <Stack space="space.100">
-        <Heading size="small">Privacy</Heading>
+        <SectionHead title="Privacy" saved={!saving && ["whatIfEnabled"].includes(saved)} />
         <Toggle
           id="whatif-toggle"
           label="Allow absence planning"
@@ -978,7 +982,7 @@ function Settings({ onChanged }) {
             {view.audit?.length ? (
               view.audit.map((a, i) => (
                 <Text key={i} size="small">
-                  {dateLabel(a.at)}: {a.by} planned for {a.subject}
+                  {dateLabel(a.at)}: {a.by} {a.action === 'handover' ? 'created handover items for' : 'planned for'} {a.subject}
                 </Text>
               ))
             ) : (
@@ -1037,6 +1041,20 @@ function Settings({ onChanged }) {
         )}
       </Stack>
     </Stack>
+  );
+}
+
+/** A settings section's heading, with "Saved." beside it right after a change in that section. */
+function SectionHead({ title, saved }) {
+  return (
+    <Inline space="space.100" alignBlock="center">
+      <Heading size="small">{title}</Heading>
+      {saved && (
+        <Text size="small" color="color.text.success">
+          Saved.
+        </Text>
+      )}
+    </Inline>
   );
 }
 

@@ -98,10 +98,14 @@ export function datasetFromGraph(results, services) {
 
   const incidents = [];
   for (const { person, artifact } of results.WORK_ITEM_ASSIGNEES ?? []) {
-    if (artifact.subtype && String(artifact.subtype).toUpperCase() !== 'INCIDENT') continue;
+    // Only work items marked as incidents: an untyped task is not an incident.
+    if (String(artifact.subtype ?? '').toUpperCase() !== 'INCIDENT') continue;
     const serviceId = serviceForUrl(artifact.url, services) ?? serviceFromTitle(artifact.title, services);
     if (!serviceId) continue;
     notePerson(person);
+    // Resolution credit only for incidents that are resolved; an open one counts as assigned,
+    // dated when it opened, so a later update can't make old work look fresh.
+    const resolved = RESOLVED.test(String(artifact.status ?? ''));
     incidents.push({
       id: artifact.id,
       serviceId,
@@ -109,8 +113,8 @@ export function datasetFromGraph(results, services) {
       url: artifact.url,
       assignee: person.personId,
       openedAt: artifact.createdAt,
-      resolver: person.personId,
-      resolvedAt: artifact.updatedAt,
+      resolver: resolved ? person.personId : null,
+      resolvedAt: resolved ? artifact.updatedAt : null,
     });
   }
 
@@ -122,11 +126,13 @@ export function datasetFromGraph(results, services) {
   };
 }
 
-function serviceFromTitle(title, services) {
-  const t = (title ?? '').toLowerCase();
-  return services.find((s) => t.includes(s.id.toLowerCase()))?.id ?? null;
-}
+const RESOLVED = /^(done|resolved|closed|complete(d)?|fixed)$/i;
 
+/** A service named as a whole word in the title ("api" doesn't match "payments-api-v2 rollout"). */
+function serviceFromTitle(title, services) {
+  const words = (title ?? '').toLowerCase().split(/[^a-z0-9-]+/);
+  return services.find((s) => words.includes(s.id.toLowerCase()))?.id ?? null;
+}
 /** Jira search results (one JQL per service) -> incidents. Assignee counts at open and resolve. */
 export function incidentsFromJira(issuesByService, siteUrl = '') {
   const incidents = [];

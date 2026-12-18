@@ -185,13 +185,15 @@ export async function saveCachedDataset(name, body) {
 
 // ---------------------------------------------------------------- audit (privacy)
 /** Who planned whose absence, so admins can see how the feature is used. Keeps 500 rows. */
-export async function addAudit({ accountId, action, subject, sameAs }) {
+export async function addAudit({ accountId, action, subject, sameAs, keepSubject = false }) {
   if (sameAs) {
     // The same person adjusting the same plan within ten minutes: update that entry.
     const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
     const [last] = await query('SELECT id, at, account_id, action, subject FROM audit ORDER BY id DESC LIMIT 1');
     if (last && last.account_id === (accountId ?? null) && last.action === action && last.at >= since && String(last.subject ?? '').startsWith(sameAs)) {
-      await query('UPDATE audit SET at = ?, subject = ? WHERE id = ?', new Date().toISOString(), subject ?? null, last.id);
+      // keepSubject: a later step of the same plan (opening its handover) only refreshes the time.
+      if (keepSubject) await query('UPDATE audit SET at = ? WHERE id = ?', new Date().toISOString(), last.id);
+      else await query('UPDATE audit SET at = ?, subject = ? WHERE id = ?', new Date().toISOString(), subject ?? null, last.id);
       return;
     }
   }

@@ -34,7 +34,7 @@ function graphRowsFor(ds) {
     for (const e of p.editors) r.DOC_EDITORS.push({ person: person(e.personId), artifact });
   }
   for (const i of ds.incidents) {
-    const artifact = { id: i.id, title: `${i.key} ${i.title}`, url: i.url, createdAt: i.openedAt, updatedAt: i.pirAt ?? i.resolvedAt, subtype: 'INCIDENT' };
+    const artifact = { id: i.id, title: `${i.key} ${i.title}`, url: i.url, createdAt: i.openedAt, updatedAt: i.pirAt ?? i.resolvedAt, subtype: 'INCIDENT', status: i.resolvedAt ? 'done' : 'open' };
     r.WORK_ITEM_ASSIGNEES.push({ person: person(i.assignee), artifact });
   }
   return r;

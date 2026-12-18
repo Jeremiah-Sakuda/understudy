@@ -37,8 +37,8 @@ const safe = (fn) => async (req) => {
 resolver.define('getOverview', safe((p, ctx) => getOverview({ accountId: ctx.accountId, refresh: Boolean(p.refresh) })));
 resolver.define('getEvidence', safe((p) => getEvidence(p)));
 resolver.define('whatIf', safe((p, ctx) => whatIf(p, { accountId: ctx.accountId })));
-resolver.define('getPlan', safe((p) => getPlan(p)));
-resolver.define('createHandovers', safe((p) => createHandovers(p)));
+resolver.define('getPlan', safe((p, ctx) => getPlan(p, { accountId: ctx.accountId })));
+resolver.define('createHandovers', safe((p, ctx) => createHandovers(p, { accountId: ctx.accountId })));
 resolver.define('getSettings', safe(() => getSettingsView()));
 resolver.define('updateSettings', safe((p) => updateSettings(p)));
 resolver.define('refresh', safe(() => refresh()));

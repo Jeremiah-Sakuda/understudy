@@ -23,3 +23,37 @@ export function diffSnapshots(prev, next) {
   }
   return changes;
 }
+
+/**
+ * Alerts: compare only the cells we trust, and carry the old baseline forward for the rest.
+ * A lane whose last read was partial keeps ageing data; if its drop became the new baseline,
+ * the real drop would never be reported once the lane reads in full again.
+ * untrusted: a Set of lane names ('incidents') or cells ('ledger:incidents').
+ */
+export function trustedDiff(baseline, current, untrusted = new Set()) {
+  const skip = (serviceId, lane) => untrusted.has(lane) || untrusted.has(`${serviceId}:${lane}`);
+  const changes = diffSnapshots(baseline, current).filter((c) => !skip(c.serviceId, c.lane));
+  if (!baseline) return { changes, nextBaseline: current };
+  const cells = {};
+  for (const [serviceId, cell] of Object.entries(current.cells)) {
+    const old = baseline.cells[serviceId];
+    cells[serviceId] = { ...cell };
+    if (!old) continue;
+    for (const lane of LANES) if (skip(serviceId, lane)) cells[serviceId][lane] = old[lane];
+  }
+  return { changes, nextBaseline: { ...current, cells } };
+}
+
+/**
+ * How old the data behind the alerts is, in days: the oldest lane that has a source. A read in
+ * which every query failed keeps old data in every lane and must not count as fresh.
+ */
+export function dataAgeDays(provenance = {}, syncedAt, now = Date.now()) {
+  const times = ['code', 'incidents', 'docs']
+    .filter((l) => provenance[l] && provenance[l] !== 'none')
+    .map((l) => provenance.laneReadAt?.[l] ?? syncedAt)
+    .filter(Boolean)
+    .map((t) => Date.parse(t));
+  const oldest = times.length ? Math.min(...times) : syncedAt ? Date.parse(syncedAt) : NaN;
+  return Number.isNaN(oldest) ? Infinity : (now - oldest) / 86400000;
+}

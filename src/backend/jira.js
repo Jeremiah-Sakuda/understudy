@@ -103,10 +103,14 @@ export async function getIssueResolution(issueId, { asUser = false } = {}) {
   return { exists: true, done, resolvedAt: done ? new Date(f.resolutiondate ?? Date.now()).toISOString() : null };
 }
 
-/** Live mode incidents: one JQL per service, as the current user. */
+/**
+ * Live mode incidents: one JQL per service, as the current user. capped is true when the cap
+ * cut the results short, so the caller can treat that service as a partial read.
+ */
 export async function searchIncidents(jql, { maxIssues = 300 } = {}) {
   const issues = [];
   let nextPageToken;
+  let more = false;
   while (issues.length < maxIssues) {
     const res = await api.asUser().requestJira(route`/rest/api/3/search/jql`, {
       method: 'POST',
@@ -120,10 +124,11 @@ export async function searchIncidents(jql, { maxIssues = 300 } = {}) {
     });
     const body = await ok(res, 'Incident search');
     issues.push(...(body.issues ?? []));
-    if (!body.nextPageToken || body.isLast) break;
+    more = Boolean(body.nextPageToken) && !body.isLast;
+    if (!more) break;
     nextPageToken = body.nextPageToken;
   }
-  return issues;
+  return { issues, capped: more };
 }
 
 export async function lookupUsers(accountIds) {

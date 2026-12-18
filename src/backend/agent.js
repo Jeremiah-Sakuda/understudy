@@ -64,7 +64,8 @@ export function describeServiceCoverage(dataset, serviceQuery, { now, named = tr
     return `${LANE_LABELS[lane]}: ${names.length} ${names.length === 1 ? 'person' : 'people'} could step in${who}.${note}`;
   });
   const weakest = cov.weakestLanes.map((l) => LANE_LABELS[l].toLowerCase()).join(' and ');
-  return [`${svc.name} has a coverage of ${cov.coverage}; its weakest lane is ${weakest}.`, ...lines].join('\n');
+  const held = cov.coverage === 0 ? 'nobody could step in' : cov.coverage === 1 ? 'only one person could step in' : `${cov.coverage} people could step in`;
+  return [`${svc.name}'s weakest lane is ${weakest}: ${held}.`, ...lines].join('\n');
 }
 
 export function describeAbsence(dataset, personQuery, { now } = {}) {
@@ -142,14 +143,14 @@ export async function coverageAction(payload) {
 export async function absenceAction(payload, context) {
   const { settings, dataset } = await data();
   if (!settings.whatIfEnabled) return `${OFF}, so I can't plan an absence.`;
-  await auditPlan(dataset, payload?.person, 'through Rovo', context, payload);
+  await auditPlan(dataset, payload?.person, 'through Rovo or MCP', context, payload);
   return describeAbsence(dataset, payload?.person);
 }
 
 export async function handoverAction(payload, context) {
   const { settings, dataset } = await data();
   if (payload?.person && !settings.whatIfEnabled) return `${OFF}, so I can only draft a handover for current gaps.`;
-  await auditPlan(dataset, payload?.person, 'handover draft through Rovo', context, payload);
+  await auditPlan(dataset, payload?.person, 'handover draft through Rovo or MCP', context, payload);
   return describeHandover(dataset, payload?.person);
 }
 
@@ -174,7 +175,6 @@ export async function createAction(payload, context) {
     person = { id: found.people.map((p) => p.id) };
   }
   if (person && !settings.whatIfEnabled) return `${OFF}, so I can only create items for the current gaps.`;
-  if (person) await auditPlan(dataset, query, 'handover items through Rovo', context, payload);
   const space = String(payload?.space ?? '').trim().toUpperCase() || settings.projectKey;
   if (!space) return 'Which Jira space should the work items go in? Give me its key, for example OPS.';
   const plan = planHandovers(dataset, { absentPersonId: person?.id ?? null });
@@ -183,7 +183,10 @@ export async function createAction(payload, context) {
   const expectCode = String(payload?.draft ?? '').trim().toUpperCase() || null;
   if (!expectCode) return 'Call draft-handover first and pass its draft code, so I create exactly what the user agreed to. I created nothing.';
   const absence = { reason: payload?.reason || null, from: isoDate(payload?.from), to: isoDate(payload?.to) };
-  const res = await createHandovers({ proposalIds: ids, personId: person?.id ?? null, projectKey: space, expectCode, absence });
+  const res = await createHandovers(
+    { proposalIds: ids, personId: person?.id ?? null, projectKey: space, expectCode, absence },
+    { accountId: askerOf(context, payload), via: ' (through Rovo or MCP)' },
+  );
   if (res.stale) {
     return `The plan has changed since draft ${expectCode} (someone's work or a work item moved), so I created nothing. Draft it again to see the new plan (code ${res.code}).`;
   }
@@ -234,6 +237,6 @@ export async function reviewersAction(payload, context) {
     const n = suggestReviewers(dataset, svc.id).available;
     return `${svc.name} code: ${n === 0 ? 'nobody' : n === 1 ? '1 person' : `${n} people`} could review. ${OFF}, so I don't name reviewers.`;
   }
-  await auditPlan(dataset, payload?.away, `away, reviewers for ${payload?.service ?? 'a service'} through Rovo`, context, payload);
+  await auditPlan(dataset, payload?.away, `away, reviewers for ${payload?.service ?? 'a service'} through Rovo or MCP`, context, payload);
   return describeReviewers(dataset, payload?.service, { away: payload?.away });
 }
