@@ -2,7 +2,7 @@
 
 ## Try it in three steps
 
-1. **Turn the tools on (org or site admin).** admin.atlassian.com, **Apps**, **Sites**, pick the site, **Connected apps**, **Understudy**, **Tools**, turn the tools on.
+1. **Turn the tools on (org or site admin).** admin.atlassian.com, the site's settings, **Connected apps**, **Understudy**, **Details**, then under **Tools** ("Expose tools to MCP-compatible apps") select **Enable tools**.
 2. **Add the server to Claude Code**, then run `/mcp`, choose **understudy** and sign in with your Atlassian account:
    ```powershell
    claude mcp add --transport http understudy https://mcp.atlassian.com/forge/884b533a-90bf-4407-a2b5-bfa1d5f67aa6
