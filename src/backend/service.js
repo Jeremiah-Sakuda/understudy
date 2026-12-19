@@ -404,7 +404,9 @@ export async function suggestServiceMap() {
   const { results } = await readGraph({ only: ['PR_AUTHORS_ATLASSIAN', 'PR_AUTHORS', 'DOC_CREATORS', 'CONFLUENCE_CONTRIBUTORS'], totalBudgetMs: 12000 });
   const artifacts = (names) => names.flatMap((n) => (results[n] ?? []).map((r) => r.artifact));
   const projects = await listProjects().catch(() => []);
-  const map = draftServiceMap({ prs: artifacts(['PR_AUTHORS_ATLASSIAN', 'PR_AUTHORS']), pages: artifacts(['DOC_CREATORS', 'CONFLUENCE_CONTRIBUTORS']), projects });
+  const settings = await getSettings();
+  const exclude = [settings.projectKey, settings.alertProjectKey].filter(Boolean);
+  const map = draftServiceMap({ prs: artifacts(['PR_AUTHORS_ATLASSIAN', 'PR_AUTHORS']), pages: artifacts(['DOC_CREATORS', 'CONFLUENCE_CONTRIBUTORS']), projects, exclude });
   return { serviceMap: map, configured: configuredQueries().length > 0 };
 }
 

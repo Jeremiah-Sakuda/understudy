@@ -147,13 +147,15 @@ const toLimit = (n) => Math.min(1000, Math.max(1, Math.floor(Number(n) || 1)));
 
 export async function latestSnapshots(mode, limit = 2) {
   // Forge SQL doesn't accept a bound parameter in LIMIT, so the (integer) limit is inlined.
-  const rows = await query(`SELECT body FROM snapshots WHERE mode = ? ORDER BY id DESC LIMIT ${toLimit(limit)}`, mode);
+  // By time, not id: Forge SQL (TiDB) hands out AUTO_INCREMENT ids in batches per server, so
+  // the newest row can have a smaller id.
+  const rows = await query(`SELECT body FROM snapshots WHERE mode = ? ORDER BY computed_at DESC, id DESC LIMIT ${toLimit(limit)}`, mode);
   return rows.map((r) => JSON.parse(r.body));
 }
 
 /** The newest snapshot taken at or before an ISO time, for "since last week" on the gadget. */
 export async function snapshotAtOrBefore(mode, iso) {
-  const rows = await query('SELECT body FROM snapshots WHERE mode = ? AND computed_at <= ? ORDER BY id DESC LIMIT 1', mode, iso);
+  const rows = await query('SELECT body FROM snapshots WHERE mode = ? AND computed_at <= ? ORDER BY computed_at DESC, id DESC LIMIT 1', mode, iso);
   return rows.length ? JSON.parse(rows[0].body) : null;
 }
 
@@ -161,8 +163,8 @@ export async function saveSnapshot(mode, snapshot) {
   await query('INSERT INTO snapshots (mode, computed_at, body) VALUES (?, ?, ?)', mode, snapshot.computedAt, JSON.stringify(snapshot));
   // Keep about two months of nightly snapshots plus event-driven ones.
   await query(
-    `DELETE FROM snapshots WHERE mode = ? AND id < (
-       SELECT min_id FROM (SELECT id AS min_id FROM snapshots WHERE mode = ? ORDER BY id DESC LIMIT 1 OFFSET 199) t
+    `DELETE FROM snapshots WHERE mode = ? AND computed_at < (
+       SELECT min_at FROM (SELECT computed_at AS min_at FROM snapshots WHERE mode = ? ORDER BY computed_at DESC LIMIT 1 OFFSET 199) t
      )`,
     mode, mode,
   );
@@ -184,12 +186,12 @@ export async function saveCachedDataset(name, body) {
 }
 
 // ---------------------------------------------------------------- audit (privacy)
-/** Who planned whose absence, so admins can see how the feature is used. Keeps 500 rows. */
+/** Who planned whose absence, so admins can see how the feature is used. Keeps the newest 500 rows. */
 export async function addAudit({ accountId, action, subject, sameAs, keepSubject = false, sameAsActions = null }) {
   if (sameAs) {
     // The same person adjusting the same plan within ten minutes: update that entry.
     const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-    const [last] = await query('SELECT id, at, account_id, action, subject FROM audit ORDER BY id DESC LIMIT 1');
+    const [last] = await query('SELECT id, at, account_id, action, subject FROM audit ORDER BY at DESC, id DESC LIMIT 1');
     if (last && last.account_id === (accountId ?? null) && (sameAsActions ?? [action]).includes(last.action) && last.at >= since && String(last.subject ?? '').startsWith(sameAs)) {
       // keepSubject: a later step of the same plan (opening its handover) only refreshes the time.
       if (keepSubject) await query('UPDATE audit SET at = ? WHERE id = ?', new Date().toISOString(), last.id);
@@ -198,11 +200,13 @@ export async function addAudit({ accountId, action, subject, sameAs, keepSubject
     }
   }
   await query('INSERT INTO audit (at, account_id, action, subject) VALUES (?, ?, ?, ?)', new Date().toISOString(), accountId ?? null, action, subject ?? null);
-  await query('DELETE FROM audit WHERE id < (SELECT min_id FROM (SELECT id AS min_id FROM audit ORDER BY id DESC LIMIT 1 OFFSET 499) t)');
+  await query('DELETE FROM audit WHERE at < (SELECT min_at FROM (SELECT at AS min_at FROM audit ORDER BY at DESC LIMIT 1 OFFSET 499) t)');
 }
 
 export async function listAudit(limit = 20) {
-  const rows = await query(`SELECT at, account_id, action, subject FROM audit ORDER BY id DESC LIMIT ${toLimit(limit)}`);
+  // By time, not id: Forge SQL (TiDB) hands out AUTO_INCREMENT ids in batches per server, so
+  // a later row can have a smaller id.
+  const rows = await query(`SELECT at, account_id, action, subject FROM audit ORDER BY at DESC, id DESC LIMIT ${toLimit(limit)}`);
   return rows.map((r) => ({ at: r.at, accountId: r.account_id, action: r.action, subject: r.subject }));
 }
 

@@ -141,6 +141,9 @@ export function incidentsFromJira(issuesByService, siteUrl = '') {
   for (const [serviceId, issues] of Object.entries(issuesByService)) {
     for (const issue of issues) {
       const f = issue.fields ?? {};
+      // A handover item can mention a service ("Shadow the next payments-api incident"), so an
+      // incident JQL may match it. It is practice, counted on its own, never an incident.
+      if ((f.labels ?? []).includes('understudy')) continue;
       const assignee = f.assignee?.accountId;
       if (!assignee) continue;
       people.set(assignee, { id: assignee, name: f.assignee.displayName ?? null, email: f.assignee.emailAddress ?? null, kind: 'atlassian' });
@@ -205,13 +208,19 @@ const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(
  *
  * @param {{ prs: {url:string}[], pages: {url:string,title:string}[], projects: {key:string,name:string}[] }} input
  */
-export function suggestServiceMap({ prs = [], pages = [], projects = [] }) {
+export function suggestServiceMap({ prs = [], pages = [], projects = [], exclude = [] }) {
   const repos = new Map();
   for (const pr of prs) {
     const repo = repoFromPrUrl(pr.url);
     if (repo) repos.set(repo, (repos.get(repo) ?? 0) + 1);
   }
-  const incidentProject = projects.find((p) => /incident|ops|on-?call|sre|status/i.test(`${p.key} ${p.name}`)) ?? null;
+  // Incidents: a space named for incidents first, then ops, on-call or SRE spaces, never the
+  // space handover items go to (it would only find the handovers).
+  const candidates = projects.filter((p) => !exclude.includes(p.key));
+  const incidentProject =
+    candidates.find((p) => /incident/i.test(`${p.key} ${p.name}`)) ??
+    candidates.find((p) => /\bops\b|operations|on-?call|\bsre\b|status/i.test(`${p.key} ${p.name}`)) ??
+    null;
   const services = [...repos.entries()]
     .sort((a, b) => b[1] - a[1])
     .slice(0, 30)
@@ -228,7 +237,7 @@ export function suggestServiceMap({ prs = [], pages = [], projects = [] }) {
         id,
         name: id,
         repos: [repo],
-        incidentJql: incidentProject ? `project = ${incidentProject.key} AND text ~ "${id}"` : null,
+        incidentJql: incidentProject ? `project = ${incidentProject.key} AND text ~ "${id}" AND (labels is EMPTY OR labels not in (understudy))` : null,
         confluenceSpaces: [...spaces],
       };
     });

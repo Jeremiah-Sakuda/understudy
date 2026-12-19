@@ -103,7 +103,18 @@ test('a service map is drafted from repositories, page titles and an incident sp
   assert.deepEqual(map.map((s) => s.id), ['payments-api', 'ledger']);
   assert.deepEqual(map[0].confluenceSpaces, ['PAY']);
   assert.deepEqual(map[1].confluenceSpaces, ['FIN']);
-  assert.equal(map[0].incidentJql, 'project = OPS AND text ~ "payments-api"');
+  assert.equal(map[0].incidentJql, 'project = OPS AND text ~ "payments-api" AND (labels is EMPTY OR labels not in (understudy))');
+  // An incident space wins over an ops one, and the handover space is never chosen.
+  const spaces = (projects, exclude) => suggestServiceMap({ prs: [{ url: 'https://github.com/acme/ledger/pull/1' }], projects, exclude })[0].incidentJql;
+  assert.match(spaces([{ key: 'OPS', name: 'Fernhill Ops' }, { key: 'INC', name: 'Incidents' }]), /^project = INC /);
+  assert.equal(spaces([{ key: 'OPS', name: 'Fernhill Ops' }], ['OPS']), null);
+  assert.match(spaces([{ key: 'SECOPS', name: 'Security Operations' }, { key: 'ITO', name: 'IT Operations' }]), /^project = SECOPS /);
+});
+
+test('a handover item matched by an incident search is never counted as an incident', () => {
+  const issue = (key, labels) => ({ id: key, key, fields: { summary: key, labels, assignee: { accountId: 'a1', displayName: 'A' }, created: '2026-12-01T00:00:00Z' } });
+  const { incidents } = incidentsFromJira({ 'payments-api': [issue('INC-1', []), issue('OPS-3', ['understudy', 'understudy-incidents']), issue('INC-2', undefined)] });
+  assert.deepEqual(incidents.map((i) => i.key), ['INC-1', 'INC-2']);
 });
 
 test('one person seen as an outside user and as an Atlassian account becomes one person', () => {

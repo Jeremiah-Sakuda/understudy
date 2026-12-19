@@ -117,7 +117,7 @@ export async function searchIncidents(jql, { maxIssues = 300 } = {}) {
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
       body: JSON.stringify({
         jql,
-        fields: ['summary', 'assignee', 'created', 'resolutiondate', 'status'],
+        fields: ['summary', 'assignee', 'created', 'resolutiondate', 'status', 'labels'],
         maxResults: 100,
         ...(nextPageToken ? { nextPageToken } : {}),
       }),
