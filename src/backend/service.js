@@ -90,18 +90,23 @@ export async function recompute() {
 // ---------------------------------------------------------------- page data
 
 /**
- * Re-checks open handover items as the signed-in user. The issue trigger reads as the app,
- * which can miss items in projects the app user can't browse; this is the backstop.
+ * Re-checks handover items as the signed-in user: closed, reopened or deleted. The issue trigger
+ * reads as the app, which can miss items in projects the app user can't browse; this is the
+ * backstop. Open items first, then the newest closed ones, 20 in all.
  */
 async function reconcileHandovers(dataset) {
-  const open = dataset.handovers.filter((h) => !h.closedAt && h.issueId).slice(0, 20);
+  const tracked = dataset.handovers.filter((h) => h.issueId);
+  const items = [...tracked.filter((h) => !h.closedAt), ...tracked.filter((h) => h.closedAt)].slice(0, 20);
   let changed = 0;
   // In parallel: one round trip's worth of latency, however many items are open.
-  const results = await Promise.all(open.map((h) => getIssueResolution(h.issueId, { asUser: true }).catch(() => null)));
-  for (const [i, h] of open.entries()) {
+  const results = await Promise.all(items.map((h) => getIssueResolution(h.issueId, { asUser: true }).catch(() => null)));
+  for (const [i, h] of items.entries()) {
     const res = results[i];
-    if (res?.exists && res.done) {
+    if (res?.exists && res.done && !h.closedAt) {
       await setHandoverClosed(h.id, res.resolvedAt);
+      changed++;
+    } else if (res?.exists && !res.done && h.closedAt) {
+      await setHandoverClosed(h.id, null); // reopened: the practice no longer counts
       changed++;
     } else if (res?.missing) {
       await deleteHandover(h.id); // deleted in Jira: free the gap for a new item

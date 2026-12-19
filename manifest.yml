@@ -66,12 +66,12 @@ modules:
       events:
         - avi:jira:updated:issue
         - avi:jira:deleted:issue
-      # Only handover items (they carry the understudy label), not every issue on the site.
-      # An item with no labels has null labels, so check that first. If the filter can't be
-      # evaluated, events still arrive and the handler checks itself.
+      # Skip items whose labels show they aren't handover items. Jira often sends labels as null,
+      # even for labelled items (seen Dec 19 on OPS-3), so null must pass: the handler looks the
+      # item up itself and ignores anything that isn't a handover.
       filter:
         ignoreSelf: true
-        expression: event.issue.fields.labels != null && event.issue.fields.labels.includes('understudy')
+        expression: event.issue.fields.labels == null || event.issue.fields.labels.includes('understudy')
         onError: RECEIVE_AND_LOG
     - key: app-lifecycle
       function: lifecycle
