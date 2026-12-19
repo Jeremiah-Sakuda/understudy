@@ -106,6 +106,9 @@ modules:
 
         Several people can be away at once: pass them together, for example "Maya and Ben".
         For who should review a pull request to a service, call suggest-reviewers.
+        For questions about coverage across services (which services are at risk, one person
+        away from trouble, where the gaps are), call get-service-coverage with no service. Call
+        draft-handover only when the user asks for a handover or a plan to close gaps.
       conversationStarters:
         - Which services are one person away from trouble?
         - Who could cover ledger next week?
@@ -149,13 +152,15 @@ modules:
       function: agent-coverage
       actionVerb: GET
       description: Returns, for one service, how many people could step in on code,
-        incidents and docs, and who they are.
+        incidents and docs, and who they are. With no service, lists every service and
+        lane that rests on one person or nobody, riskiest first.
       inputs:
         service:
           title: Service
           type: string
-          required: true
-          description: The service name, for example payments-api or ledger.
+          required: false
+          description: The service name, for example payments-api or ledger. Leave empty
+            to ask about all services.
     - key: simulate-absence
       name: Simulate an absence
       function: agent-absence

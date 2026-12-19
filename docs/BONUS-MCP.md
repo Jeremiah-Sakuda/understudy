@@ -21,7 +21,7 @@ Understudy exposes its five coverage tools through the Atlassian MCP server with
 
 | Tool | Input | What an outside agent gets | Why it's useful there |
 |---|---|---|---|
-| `get-service-coverage` | `service` | Coverage for one service, its weakest lane, and for each lane how many people could step in, who, and how many only through handover practice | Check a service before a risky change, a release or an on-call swap, without leaving the editor |
+| `get-service-coverage` | `service` (optional) | Coverage for one service, its weakest lane, and for each lane how many people could step in, who, and how many only through handover practice. With no service, every thin lane across services, riskiest first | Check a service before a risky change, a release or an on-call swap, without leaving the editor |
 | `simulate-absence` | `person` (one or several, such as "Maya and Ben") | The lanes that would fall to one person or nobody while they're away, and the pages only they have edited | Plan leave or a rotation change from wherever the planning happens |
 | `draft-handover` | `person` (optional) | One task per gap with a suggested understudy and mentor; with no person, the current gaps. Open items are marked in progress. Ends with a draft code. | Turn "who else knows this?" into a list of concrete tasks |
 | `create-handover-items` | `draft` (required); `person`, `space`, `reason`, `from`, `to` (optional) | The Jira work items it created, by key. If the draft code no longer matches the plan, nothing is created. | Finish the job in the same conversation, after the user says yes |

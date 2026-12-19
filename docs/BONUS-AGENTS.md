@@ -18,7 +18,7 @@ Its prompt tells it to call an action for every fact, to answer in plain sentenc
 
 | Action | Verb | Input | Returns |
 |---|---|---|---|
-| `get-service-coverage` | GET | `service` | The service's coverage and weakest lane, and for each lane how many people could step in, who they are, and how many count only through handover practice |
+| `get-service-coverage` | GET | `service` (optional) | The service's coverage and weakest lane, and for each lane how many people could step in, who they are, and how many count only through handover practice. With no service, every service and lane that rests on one person or nobody, riskiest first |
 | `simulate-absence` | GET | `person` (one name or several, such as "Maya and Ben") | The lanes that would fall to one person or nobody while they're all away, and the pages only they have edited |
 | `draft-handover` | GET | `person` (optional, one or several) | One task per gap with a suggested understudy and a mentor, or a plan for the current gaps if no person is given. Gaps that already have an open item are marked "Already in progress as KEY". Ends with a draft code, such as "Draft code ZBWJ2G". |
 | `create-handover-items` | CREATE | `draft` (the draft code, required); `person`, `space` (Jira space key), `reason`, `from`, `to` (YYYY-MM-DD), optional; with a start date, items are due a week before it | The keys and summaries of the work items it created, or a plain reason it created nothing |

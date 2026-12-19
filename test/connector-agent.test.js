@@ -61,6 +61,18 @@ test('the agent answers the demo questions from the same engine', () => {
 
 test('unknown names get a plain answer, not an error', () => {
   assert.match(describeServiceCoverage(fernhill, 'billing', { now: NOW }), /could not find a service called "billing"/);
+  // No service named: every thin lane across services, nobody first, then incidents, code, docs.
+  assert.equal(
+    describeServiceCoverage(fernhill, '', { now: NOW }),
+    [
+      '3 of 5 services rest on one person or nobody in at least one lane, riskiest first:',
+      'fraud-rules docs: nobody could step in.',
+      'payments-api incidents: only one person could step in.',
+      'ledger code: only one person could step in.',
+      'ledger docs: only one person could step in.',
+      'Ask about one service to see who could step in there, or ask for a handover to close these gaps.',
+    ].join('\n'),
+  );
   assert.match(describeAbsence(fernhill, 'Zed', { now: NOW }), /could not find "Zed"/);
 });
 

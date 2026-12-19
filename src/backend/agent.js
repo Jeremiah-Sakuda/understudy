@@ -50,7 +50,32 @@ export function findPeople(dataset, query) {
 const nameOf = (dataset, id) => dataset.people.find((p) => p.id === id)?.name ?? 'someone';
 const list = (names) => (names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
+// Incidents first, then code, then docs: the same order as the page's headline.
+const LANE_URGENCY = ['incidents', 'code', 'docs'];
+
+/** With no service named: every service whose weakest lane rests on one person or nobody. */
+export function describeAllCoverage(dataset, { now } = {}) {
+  const cov = computeCoverage(dataset, { now });
+  const thin = [];
+  for (const svc of cov.services) {
+    for (const lane of LANE_URGENCY) {
+      const n = svc.lanes[lane].count;
+      if (n <= 1) thin.push({ name: dataset.services.find((x) => x.id === svc.id)?.name ?? svc.id, lane, n });
+    }
+  }
+  if (!thin.length) return `Every lane of all ${cov.services.length} services has at least two people who could step in.`;
+  thin.sort((a, b) => a.n - b.n || LANE_URGENCY.indexOf(a.lane) - LANE_URGENCY.indexOf(b.lane));
+  const services = new Set(thin.map((t) => t.name));
+  const lines = thin.map((t) => `${t.name} ${LANE_LABELS[t.lane].toLowerCase()}: ${t.n === 0 ? 'nobody could step in' : 'only one person could step in'}.`);
+  return [
+    `${services.size} of ${cov.services.length} services rest on one person or nobody in at least one lane, riskiest first:`,
+    ...lines,
+    'Ask about one service to see who could step in there, or ask for a handover to close these gaps.',
+  ].join('\n');
+}
+
 export function describeServiceCoverage(dataset, serviceQuery, { now, named = true } = {}) {
+  if (!norm(serviceQuery)) return describeAllCoverage(dataset, { now });
   const svc = findService(dataset, serviceQuery);
   if (!svc) return `I could not find a service called "${serviceQuery}". Services I know: ${dataset.services.map((s) => s.name).join(', ')}.`;
   const cov = computeCoverage(dataset, { now }).services.find((s) => s.id === svc.id);

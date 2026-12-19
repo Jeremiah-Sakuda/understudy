@@ -29,6 +29,7 @@ person then does real work in that lane, so coverage follows real exposure, not 
 | The user asks | Call | Inputs |
 |---|---|---|
 | Who could cover a service, how safe a service is | `get-service-coverage` | `service`: name or id, e.g. `payments-api` |
+| Which services are at risk, where the gaps are | `get-service-coverage` | leave `service` empty |
 | What happens if someone is away, on leave or leaving | `simulate-absence` | `person`: one name, or several together, e.g. `Maya and Ben` |
 | What a handover should contain, for a person or for today's gaps | `draft-handover` | `person` (optional) |
 | Create the handover in Jira | `create-handover-items` | `draft` (the draft code, required), `person`, `space` (Jira space key), `reason`, `from`, `to` (YYYY-MM-DD) |
