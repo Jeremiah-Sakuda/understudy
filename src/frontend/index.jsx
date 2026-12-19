@@ -108,21 +108,38 @@ const RISK_TEXT = {
 /** The worst lanes in words: "payments-api: only one person could take an incident". */
 function topRisks(services, limit = 4) {
   return services
-    .flatMap((s) => LANES.filter((l) => s.lanes[l].count <= 1).map((l) => ({ s, l, n: s.lanes[l].count })))
+    .flatMap((s) => LANES.filter((l) => !s.lanes[l].noData && s.lanes[l].count <= 1).map((l) => ({ s, l, n: s.lanes[l].count })))
     .sort((a, b) => a.n - b.n || SEVERITY[a.l] - SEVERITY[b.l] || a.s.name.localeCompare(b.s.name))
     .slice(0, limit)
     .map(({ s, l, n }) => `${s.name}: ${RISK_TEXT[l][n]}`);
 }
 
 function Headline({ services }) {
-  const cells = services.flatMap((s) => LANES.map((l) => s.lanes[l].count));
+  const cells = services.flatMap((s) => LANES.filter((l) => !s.lanes[l].noData).map((l) => s.lanes[l].count));
+  const blank = LANES.filter((l) => services.some((s) => s.lanes[l].noData)).map(laneName);
   const none = cells.filter((n) => n === 0).length;
   const single = cells.filter((n) => n === 1).length;
-  const atRisk = services.filter((s) => s.coverage <= 1).length;
+  const atRisk = services.filter((s) => s.coverage <= 1 && !s.noData).length;
+  if (!cells.length) {
+    return (
+      <SectionMessage appearance="information" title="No work read yet">
+        <Text>Choose Read latest data. If this stays empty, check the repositories, incident queries and spaces in Settings.</Text>
+      </SectionMessage>
+    );
+  }
+  const blankNote = blank.length ? (
+    <Text>
+      No {blank.join(' or ')} data was found on this site, so {blank.length === 1 ? "that lane isn't" : "those lanes aren't"} counted. Check the
+      service map in Settings if you expected some.
+    </Text>
+  ) : null;
   if (!none && !single) {
     return (
-      <SectionMessage appearance="success" title="Every lane has at least two people who could step in">
-        <Text>Nothing rests on one person right now. Plan an absence to check a specific person's areas.</Text>
+      <SectionMessage appearance="success" title={`Every lane${blank.length ? ' with data' : ''} has at least two people who could step in`}>
+        <Stack space="space.100">
+          <Text>Nothing rests on one person right now. Plan an absence to check a specific person's areas.</Text>
+          {blankNote}
+        </Stack>
       </SectionMessage>
     );
   }
@@ -139,6 +156,7 @@ function Headline({ services }) {
             <Text key={line}>• {line}</Text>
           ))}
         </Stack>
+        {blankNote}
       </Stack>
     </SectionMessage>
   );
@@ -146,6 +164,7 @@ function Headline({ services }) {
 
 function LaneCell({ service, lane, onOpen }) {
   const l = service.lanes[lane];
+  if (l.noData) return <Lozenge>No data</Lozenge>;
   return (
     <Pressable xcss={cellButton} onClick={() => onOpen(service, lane)}>
       <Inline space="space.075" alignBlock="center">
@@ -177,7 +196,7 @@ function CoverageMap({ overview, onOpenCell }) {
       { key: s.name, content: <Text weight="semibold">{s.name}</Text> },
       ...LANES.map((lane) => ({ key: `${lane}-${s.lanes[lane].count}`, content: <LaneCell service={s} lane={lane} onOpen={onOpenCell} /> })),
       // DynamicTable sorts by cell key: coverage first, then the risk order above.
-      { key: s.coverage * 100 + i, content: <CountLozenge count={s.coverage} bold /> },
+      { key: s.coverage * 100 + i, content: s.noData ? <Lozenge>No data</Lozenge> : <CountLozenge count={s.coverage} bold /> },
     ],
   }));
   return <DynamicTable caption="Who could step in, by service" head={head} rows={rows} defaultSortKey="coverage" defaultSortOrder="ASC" />;

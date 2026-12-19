@@ -34,7 +34,9 @@ function Gadget() {
   return (
     <Stack space="space.200">
       <Text weight="semibold">
-        {d.none + d.single === 0
+        {d.lanes === 0
+          ? 'No work has been read yet. Open Understudy and choose Read latest data.'
+          : d.none + d.single === 0
           ? 'Every lane has at least two people who could step in.'
           : [
               d.none ? `${d.none} of ${d.lanes} lanes have nobody who could step in.` : '',

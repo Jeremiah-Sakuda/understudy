@@ -5,10 +5,12 @@ import {
   decayWeight,
   diffSnapshots,
   evidenceFor,
+  planHandovers,
   rebaseDataset,
   simulateAbsence,
   toContributions,
   toSnapshot,
+  trustedDiff,
 } from '../src/engine/index.js';
 
 const NOW = Date.parse('2026-12-17T12:00:00Z');
@@ -168,4 +170,37 @@ test("what-if keeps today's bar: removing the expert never makes others count", 
   const after = sim.after.services[0].lanes.incidents;
   assert.equal(after.count, 0, 'b and c do not suddenly qualify because a is away');
   assert.deepEqual(sim.gaps.map((g) => [g.lane, g.before, g.after]), [['incidents', 1, 0]]);
+});
+
+test('a lane with no data on the whole site is unknown, not a gap', () => {
+  const now = Date.parse('2026-12-19T00:00:00Z');
+  const at = new Date(now - 86_400_000).toISOString();
+  const pr = (id, author) => ({ id, serviceId: 's', title: id, author, createdAt: at, reviewers: [] });
+  const dataset = {
+    people: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }],
+    services: [{ id: 's', name: 'S' }],
+    pullRequests: [pr('1', 'a'), pr('2', 'a'), pr('3', 'b'), pr('4', 'b')],
+    incidents: [],
+    pages: [],
+    handovers: [],
+    noDataLanes: ['incidents', 'docs'],
+  };
+  const cov = computeCoverage(dataset, { now });
+  assert.equal(cov.services[0].coverage, 2);
+  assert.deepEqual(cov.services[0].weakestLanes, ['code']);
+  assert.equal(cov.services[0].lanes.incidents.noData, true);
+  // No handover item is proposed for a lane nothing is known about.
+  assert.deepEqual(planHandovers(dataset, { now }), []);
+  // Losing someone still shows in the lanes that have data.
+  const sim = simulateAbsence(dataset, 'a', { now });
+  assert.deepEqual(sim.gaps.map((g) => [g.lane, g.after]), [['code', 1]]);
+  assert.deepEqual(sim.after.services[0].weakestLanes, ['code']);
+
+  // Going to or from "no data" is never reported as people gained or lost, and the last
+  // known count is kept so a real drop is still reported afterwards.
+  const snap = (n) => ({ computedAt: at, cells: { s: { coverage: 1, code: 2, incidents: n, docs: 2 } } });
+  assert.deepEqual(diffSnapshots(snap(null), snap(2)), []);
+  const gone = trustedDiff(snap(2), snap(null));
+  assert.deepEqual(gone.changes, []);
+  assert.deepEqual(trustedDiff(gone.nextBaseline, snap(1)).changes, [{ serviceId: 's', lane: 'incidents', from: 2, to: 1 }]);
 });

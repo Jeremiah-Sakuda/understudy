@@ -43,10 +43,11 @@ export function publicCoverage(coverage) {
     id: s.id,
     name: s.name,
     coverage: s.coverage,
+    noData: s.noData,
     state: coverageState(s.coverage),
     weakestLanes: s.weakestLanes,
     lanes: Object.fromEntries(
-      LANES.map((l) => [l, { count: s.lanes[l].count, practiceCount: s.lanes[l].practiceCount ?? 0, state: coverageState(s.lanes[l].count) }]),
+      LANES.map((l) => [l, { count: s.lanes[l].count, practiceCount: s.lanes[l].practiceCount ?? 0, noData: Boolean(s.lanes[l].noData), state: coverageState(s.lanes[l].count) }]),
     ),
   }));
 }
@@ -506,13 +507,13 @@ export async function getGadget() {
   const { dataset } = await loadDataset(settings);
   const coverage = computeCoverage(dataset);
   const services = publicCoverage(coverage);
-  const cells = services.flatMap((s) => LANES.map((l) => s.lanes[l].count));
+  const cells = services.flatMap((s) => LANES.filter((l) => !s.lanes[l].noData).map((l) => s.lanes[l].count));
   const weekAgo = await snapshotAtOrBefore(settings.mode, new Date(Date.now() - 7 * 86_400_000).toISOString()).catch(() => null);
   const changes = diffSnapshots(weekAgo, toSnapshot(coverage));
   const total = (s) => LANES.reduce((n, l) => n + s.lanes[l].count, 0);
   const riskiest = [...services]
     .sort((a, b) => a.coverage - b.coverage || total(a) - total(b) || a.name.localeCompare(b.name))
-    .filter((s) => s.coverage <= 1)
+    .filter((s) => s.coverage <= 1 && !s.noData)
     .slice(0, 3)
     .map((s) => ({ id: s.id, name: s.name, coverage: s.coverage, weakestLanes: s.weakestLanes.map((l) => LANE_LABELS[l]) }));
   return {

@@ -1,6 +1,6 @@
 import { LANES } from './constants.js';
 import { toContributions } from './contributions.js';
-import { coverageFromContributions } from './coverage.js';
+import { coverageFromContributions, weakest } from './coverage.js';
 
 const asSet = (ids) => new Set([].concat(ids ?? []).filter(Boolean));
 
@@ -43,8 +43,7 @@ export function withoutPerson(coverage, personIds) {
           contributors: l.contributors.filter((c) => !away.has(c.personId)),
         };
       }
-      const cov = Math.min(...LANES.map((l) => lanes[l].count));
-      return { ...s, coverage: cov, weakestLanes: LANES.filter((l) => lanes[l].count === cov), lanes };
+      return { ...s, ...weakest(lanes), lanes };
     }),
   };
 }
@@ -58,7 +57,7 @@ export function simulateAbsence(dataset, personIds, opts = {}) {
   const away = asSet(personIds);
   const personId = [...away].length === 1 ? [...away][0] : [...away];
   const contributions = opts.contributions ?? toContributions(dataset);
-  const before = coverageFromContributions(contributions, dataset.services, { now: opts.now, scoring: opts.scoring });
+  const before = coverageFromContributions(contributions, dataset.services, { now: opts.now, scoring: opts.scoring, noDataLanes: dataset.noDataLanes });
   const after = withoutPerson(before, [...away]);
 
   const gaps = [];

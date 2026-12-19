@@ -59,10 +59,15 @@ export function describeAllCoverage(dataset, { now } = {}) {
   const thin = [];
   for (const svc of cov.services) {
     for (const lane of LANE_URGENCY) {
+      if (svc.lanes[lane].noData) continue;
       const n = svc.lanes[lane].count;
       if (n <= 1) thin.push({ name: dataset.services.find((x) => x.id === svc.id)?.name ?? svc.id, lane, n });
     }
   }
+  const blank = LANE_URGENCY.filter((l) => cov.services.some((s) => s.lanes[l].noData)).map((l) => LANE_LABELS[l].toLowerCase());
+  if (blank.length === LANES.length) return 'No code, incidents or docs have been read for these services yet, so I can\'t say who could step in. Open Understudy and choose Read latest data, or check the service map.';
+  const blankNote = blank.length ? `No ${list(blank)} data was found on this site, so I can't say who could step in there.` : '';
+  if (!thin.length && blankNote) return `Every lane with data has at least two people who could step in. ${blankNote}`;
   if (!thin.length) return `Every lane of all ${cov.services.length} services has at least two people who could step in.`;
   thin.sort((a, b) => a.n - b.n || LANE_URGENCY.indexOf(a.lane) - LANE_URGENCY.indexOf(b.lane));
   const services = new Set(thin.map((t) => t.name));
@@ -70,6 +75,7 @@ export function describeAllCoverage(dataset, { now } = {}) {
   return [
     `${services.size} of ${cov.services.length} services rest on one person or nobody in at least one lane, riskiest first:`,
     ...lines,
+    ...(blankNote ? [blankNote] : []),
     'Ask about one service to see who could step in there, or ask for a handover to close these gaps.',
   ].join('\n');
 }
@@ -81,6 +87,7 @@ export function describeServiceCoverage(dataset, serviceQuery, { now, named = tr
   const cov = computeCoverage(dataset, { now }).services.find((s) => s.id === svc.id);
   const lines = LANES.map((lane) => {
     const l = cov.lanes[lane];
+    if (l.noData) return `${LANE_LABELS[lane]}: no data was found on this site, so I can't say who could step in.`;
     const names = l.understudies.map((u) => nameOf(dataset, u.personId));
     if (!names.length) return `${LANE_LABELS[lane]}: nobody has recent enough work here to step in.`;
     const practice = l.understudies.filter((u) => u.practice).length;
@@ -88,6 +95,7 @@ export function describeServiceCoverage(dataset, serviceQuery, { now, named = tr
     const who = named ? ` (${list(names)})` : '';
     return `${LANE_LABELS[lane]}: ${names.length} ${names.length === 1 ? 'person' : 'people'} could step in${who}.${note}`;
   });
+  if (cov.noData) return [`No data has been read for ${svc.name} yet.`, ...lines].join('\n');
   const weakest = cov.weakestLanes.map((l) => LANE_LABELS[l].toLowerCase()).join(' and ');
   const held = cov.coverage === 0 ? 'nobody could step in' : cov.coverage === 1 ? 'only one person could step in' : `${cov.coverage} people could step in`;
   const lanesAre = cov.weakestLanes.length > 1 ? 'weakest lanes are' : 'weakest lane is';
@@ -117,7 +125,7 @@ export function describeHandover(dataset, personQuery, { now } = {}) {
     person = { id: found.people.map((p) => p.id), name: list(found.people.map((p) => p.name)) };
   }
   const plan = planHandovers(dataset, { now, absentPersonId: person?.id ?? null });
-  if (!plan.length) return person ? `${person.name} leaves no gaps, so there is nothing to hand over.` : 'Every lane has at least two understudies.';
+  if (!plan.length) return person ? `${person.name} leaves no gaps, so there is nothing to hand over.` : describeAllCoverage(dataset, { now });
   const steps = plan.map((p, i) => {
     const who = !p.candidate
       ? 'someone on the team'

@@ -16,9 +16,21 @@ export function decayWeight(ageDays, tauDays = DEFAULT_SCORING.tauDays) {
 }
 
 /**
+ * The weakest lanes of one service. Lanes with no data on the whole site are left out: having
+ * nothing to count isn't the same as nobody being able to step in.
+ */
+export function weakest(lanes) {
+  const known = LANES.filter((l) => !lanes[l].noData);
+  const counted = known.length ? known : LANES;
+  const coverage = Math.min(...counted.map((l) => lanes[l].count));
+  return { coverage, weakestLanes: counted.filter((l) => lanes[l].count === coverage), noData: !known.length };
+}
+
+/**
  * @param {object[]} contributions from toContributions
  * @param {object[]} services dataset.services
- * @param {{ now?: number, exclude?: string[], scoring?: object }} opts
+ * @param {{ now?: number, exclude?: string[], scoring?: object, noDataLanes?: string[] }} opts
+ *   noDataLanes: lanes the last read found nothing for, on the whole site
  */
 export function coverageFromContributions(contributions, services, opts = {}) {
   const now = opts.now ?? Date.now();
@@ -44,6 +56,10 @@ export function coverageFromContributions(contributions, services, opts = {}) {
     byPerson.set(c.personId, { weight: prev.weight + w, practice: prev.practice + (c.practice ? w : 0) });
   }
 
+  // Handover practice alone is enough to make a lane countable.
+  const hasWork = new Set(contributions.map((c) => c.lane));
+  const noData = new Set((opts.noDataLanes ?? []).filter((l) => !hasWork.has(l)));
+
   const result = services.map((s) => {
     const lanes = {};
     for (const lane of LANES) {
@@ -66,18 +82,17 @@ export function coverageFromContributions(contributions, services, opts = {}) {
         leaderWeight,
         understudies,
         contributors,
+        ...(noData.has(lane) ? { noData: true } : {}),
       };
     }
-    const coverage = Math.min(...LANES.map((l) => lanes[l].count));
-    const weakestLanes = LANES.filter((l) => lanes[l].count === coverage);
-    return { id: s.id, name: s.name, coverage, weakestLanes, lanes };
+    return { id: s.id, name: s.name, ...weakest(lanes), lanes };
   });
 
   return { computedAt: new Date(now).toISOString(), scoring, excluded: [...exclude], services: result };
 }
 
 export function computeCoverage(dataset, opts = {}) {
-  return coverageFromContributions(toContributions(dataset), dataset.services, opts);
+  return coverageFromContributions(toContributions(dataset), dataset.services, { noDataLanes: dataset.noDataLanes, ...opts });
 }
 
 /** 'none' at zero understudies, 'single' at one, 'held' at two or more. */

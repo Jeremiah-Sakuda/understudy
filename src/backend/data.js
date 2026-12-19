@@ -22,13 +22,14 @@ export async function loadDataset(settings, now = Date.now()) {
     const services = (settings.serviceMap ?? []).map((s) => ({ ...s, name: s.name ?? s.id }));
     if (!cached) {
       return {
-        dataset: { asOf: new Date(now).toISOString(), people: [], services, pullRequests: [], incidents: [], pages: [], handovers },
+        dataset: { asOf: new Date(now).toISOString(), people: [], services, pullRequests: [], incidents: [], pages: [], handovers, noDataLanes: ['code', 'incidents', 'docs'] },
         provenance: { code: 'none', incidents: 'none', docs: 'none' },
         syncedAt: null,
       };
     }
     return {
-      dataset: { ...cached.dataset, services, handovers },
+      // Lanes the read found nothing for on the whole site: shown as "No data", never as a gap.
+      dataset: { ...cached.dataset, services, handovers, noDataLanes: ['code', 'incidents', 'docs'].filter((l) => (cached.provenance?.[l] ?? 'none') === 'none') },
       provenance: cached.provenance,
       syncedAt: cached.syncedAt,
     };

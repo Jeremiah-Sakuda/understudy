@@ -1,11 +1,11 @@
 import { LANES } from './constants.js';
 
-/** Counts only: snapshots never store people or weights. */
+/** Counts only: snapshots never store people or weights. A lane with no data is null. */
 export function toSnapshot(coverage) {
   const cells = {};
   for (const s of coverage.services) {
     cells[s.id] = { coverage: s.coverage };
-    for (const lane of LANES) cells[s.id][lane] = s.lanes[lane].count;
+    for (const lane of LANES) cells[s.id][lane] = s.lanes[lane].noData ? null : s.lanes[lane].count;
   }
   return { computedAt: coverage.computedAt, cells };
 }
@@ -18,6 +18,8 @@ export function diffSnapshots(prev, next) {
     const old = prev.cells[serviceId];
     if (!old) continue;
     for (const lane of LANES) {
+      // To or from "no data" isn't people gained or lost.
+      if (old[lane] == null || cell[lane] == null) continue;
       if (old[lane] !== cell[lane]) changes.push({ serviceId, lane, from: old[lane], to: cell[lane] });
     }
   }
@@ -39,7 +41,8 @@ export function trustedDiff(baseline, current, untrusted = new Set()) {
     const old = baseline.cells[serviceId];
     cells[serviceId] = { ...cell };
     if (!old) continue;
-    for (const lane of LANES) if (skip(serviceId, lane)) cells[serviceId][lane] = old[lane];
+    // A lane with no data now keeps its last known count, so a real drop still shows later.
+    for (const lane of LANES) if (skip(serviceId, lane) || cell[lane] == null) cells[serviceId][lane] = old[lane] ?? null;
   }
   return { changes, nextBaseline: { ...current, cells } };
 }

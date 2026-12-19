@@ -87,10 +87,11 @@ export function planHandovers(dataset, opts = {}) {
     ({ before, after, gaps } = sim);
     solePages = sim.soleEditorPages;
   } else {
-    before = after = coverageFromContributions(contributions, dataset.services, { now, scoring: opts.scoring });
+    before = after = coverageFromContributions(contributions, dataset.services, { now, scoring: opts.scoring, noDataLanes: dataset.noDataLanes });
     gaps = [];
     for (const s of after.services) {
       for (const lane of LANES) {
+        if (s.lanes[lane].noData) continue; // nothing was read here, so it isn't a known gap
         const count = s.lanes[lane].count;
         if (count <= 1) gaps.push({ serviceId: s.id, serviceName: s.name, lane, before: count, after: count });
       }
