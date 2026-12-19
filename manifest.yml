@@ -67,10 +67,11 @@ modules:
         - avi:jira:updated:issue
         - avi:jira:deleted:issue
       # Only handover items (they carry the understudy label), not every issue on the site.
-      # If the filter can't be evaluated, events still arrive and the handler checks itself.
+      # An item with no labels has null labels, so check that first. If the filter can't be
+      # evaluated, events still arrive and the handler checks itself.
       filter:
         ignoreSelf: true
-        expression: event.issue.fields.labels.includes('understudy')
+        expression: event.issue.fields.labels != null && event.issue.fields.labels.includes('understudy')
         onError: RECEIVE_AND_LOG
     - key: app-lifecycle
       function: lifecycle
