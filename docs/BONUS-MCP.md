@@ -52,7 +52,7 @@ The agent tags both. Maya keeps the change safe, and Diego's review counts towar
 
 For Claude Code, copy the folder to `~/.claude/skills/service-coverage/` (or `.claude/skills/` in a project). Other clients that support Agent Skills take the same folder. Clients may show the tools with a prefix (for example `mcp__understudy__get-service-coverage` in Claude Code); the skill uses the bare names, which is enough for the agent to match them.
 
-The file needs a public home and a license to count as open source: see docs/TODO-BY-HAND.md.
+The skill is open source under the MIT license: [skills/service-coverage/SKILL.md](https://github.com/Jeremiah-Sakuda/understudy/blob/main/skills/service-coverage/SKILL.md).
 
 ## How a judge connects
 
