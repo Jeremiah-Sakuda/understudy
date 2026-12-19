@@ -2,7 +2,7 @@
 
 **Know who steps in before someone steps away.**
 
-A Forge app for Jira, for engineering managers planning an absence: parental leave, a holiday, an on-call change, a reorg or a departure. It counts, for every service, how many people could step in if someone were away, across three lanes: code, incidents and docs. Then it turns each gap into assigned Jira work. Built for Codegeist 2026 (Apps for Software Teams, entered for the Teamwork Graph, Agents, MCP and Marketplace bonuses).
+A Forge app for Jira, for engineering managers planning an absence: parental leave, a holiday, an on-call change, a reorg or a departure. It counts, for every service, how many people could step in if someone were away, across three lanes: code, incidents and docs. Then it turns each gap into assigned Jira work. Built for Codegeist 2026 (Apps for Software Teams, entered for the Teamwork Graph, Agents and MCP bonuses).
 
 ## Try it in 30 seconds
 
@@ -100,7 +100,7 @@ Then follow [docs/INSTALL.md](docs/INSTALL.md) from step 2.
 - [Technology write-up](docs/TECHNOLOGY.md)
 - [Scoring method and calibration](docs/METHOD.md)
 - Bonus write-ups: [Teamwork Graph](docs/BONUS-TEAMWORK-GRAPH.md), [Agents](docs/BONUS-AGENTS.md), [MCP](docs/BONUS-MCP.md)
-- [Marketplace listing kit](docs/MARKETPLACE.md) (for the Marketplace bonus)
+- [Marketplace listing kit](docs/MARKETPLACE.md) (not submitted)
 - [Codegeist 2026 rules summary](docs/RULES.md)
 - [Video script](docs/VIDEO-SCRIPT.md)
 - [Simulated judging log](docs/JUDGING.md)

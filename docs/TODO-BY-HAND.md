@@ -2,7 +2,18 @@
 
 Everything in the repo is built and tested locally (`npm test`, `npm run check`). What's left needs your Atlassian login, a browser, or your judgment. In order, by PRD day.
 
-## Today, Dec 17: get it running and run the spikes
+## What's left (updated Dec 19)
+
+1. **Create a free developer site** (go.atlassian.com/cloud-dev), create any Jira space on it, and run docs/INSTALL.md there with the install link. Time it. (Steps 10 and 17.)
+2. **Try the MCP tools** from Claude Code: one command and a sign-in. (Step 13.)
+3. **Reset the demo and record the video.** (Step 19.)
+4. **Submit on Devpost before Dec 22, 12:00 pm PT.** (Step 21.)
+5. **Look at OPS-5 on the demo site** after a night or two for the nightly alert. Not needed to submit. (Step 14.)
+6. **By Jan 5:** add `app.rovo` once the Forge CLI accepts it, or don't deploy after that date. (Step 16.)
+
+The rest of this file is the detail and the record of what was checked.
+
+## Dec 17: get it running and run the spikes
 
 1. **Log in to Forge.** On this machine `forge login` reports success but can't save its credentials file, so the CLI runs through `scripts/forge.sh`, which reads your email (line 1) and API token (line 2) from `~/.forge-cred`, for example `sh scripts/forge.sh deploy`. Original step: Create an API token at id.atlassian.com, Security, API tokens, then:
    ```powershell
@@ -37,25 +48,21 @@ Everything in the repo is built and tested locally (`npm test`, `npm run check`)
    - Run by the app, the authorship relationship returned 0 rows (320 in the Query Builder): outside users as a relationship's person are dropped, while the same users as fields come through. So one PULL_REQUESTS query (`TWG_Q_PULL_REQUESTS`, the saved "Understudy PR_REVIEWERS" key) reads both authors and reviewers from fields. `TWG_Q_PR_AUTHORS` and `TWG_Q_PR_REVIEWERS` are no longer read.
    - The graph returns only documents updated in roughly the last 30 days (10 of the sample's 30), so docs stay bundled in sample mode. In live mode, pages nobody touched for a month drop out of the graph.
    - A burst of Query Builder runs earned `PERMISSION_RATE_LIMITED` on every app query for over five minutes; it had cleared a few hours later. The app retries briefly, and if every query fails it adds one-page probes to the report.
-9. **Run spike 4 (the demo site's own data).** In Settings, switch to "This site's own data" (it asks you to confirm), then select **Draft from my data** and check what it proposes. If it finds nothing, paste a map by hand. To fill it in, look at what the seeded site has: the JSM project keys, the Confluence space keys, and any connected repos. Example:
-   ```json
-   [{ "id": "payments-api", "repos": ["acme/payments-api"], "incidentJql": "project = OPS AND issuetype = Incident", "confluenceSpaces": ["PAY"] }]
-   ```
-   Tell me what the seed contains and what the draft proposed, and I'll write a real map for it. Switch back to the sample when you're done.
+9. **Spike 4 (the demo site's own data): done Dec 19.** "Draft from my data" proposed five services from the `fernhill/*` repositories, with incidents looked up in the ITO space. Saved and read live, code and docs came from Teamwork Graph. The site has no matching incidents, so that lane shows "No data". The run found and fixed four bugs: handover items could be counted as incidents, the draft picked the handover space for incidents, a lane with no data read as "nobody", and newest rows were chosen by id, which Forge SQL doesn't hand out in time order. The site is back on the sample.
 10. **Repeat steps 5 and 6 on the free developer site** to confirm the graph path works without Rovo (spike 1), and that the page works with no agent and no MCP.
 
 ## Dec 18 to 20: check the loop end to end
 
-11. **Walk the core loop on the demo site.** Select "Plan Maya's leave" and check that it shows four gaps under a heading with the dates and "parental leave". Select "Plan the handover" and check the "After the task" column (Ben and Tomás close their gaps; Diego 76%, Fatima 67%) and the handover brief. Create the handover items in a test space, then open one in Jira and check the due date (a week before the leave starts) and that the description names the dates. Open the payments-api incidents item: the Understudy handover panel should say Open. Close it, reload: the panel should say Practice. Open any other work item: the panel should not appear. On Coverage, select "Read latest data": the cell should move from 1 person to 2 people with "1 in practice", and the change should show at the top. In Settings, check the absence-plan log shows the reason and dates. The issue-event trigger does the recompute; if it doesn't fire, `npx forge logs` will show why.
-12. **Try the Rovo agent.** Rovo Chat, choose Understudy, then ask the five conversation starters, and "What if Maya and Ben are both out?". For "Create the handover for Maya in the OPS space", check that it shows the draft (ending with a draft code) and waits for your yes before creating anything, that it passes the draft code, and that it skips gaps already in progress. Use a space key that exists on your site. In `npx forge logs`, check that the create call's payload includes `draft`.
-13. **Turn on the MCP tools and try them.** In admin.atlassian.com: Apps, Sites, pick the demo site, Connected apps, Understudy, Tools, and turn the tools on. They're off by default and set per site, and judges will need to do the same (it's step 5 of docs/INSTALL.md). Then:
+11. **Walk the core loop: done Dec 19** in the OPS space ("Fernhill Ops", made for this). Four gaps, the plan (Diego 76%, Fatima 67%, Ben and Tomás close theirs), four work items due Jan 2, the panel going from Open to Practice, 1 person to 2 people on Coverage, the trigger, and the log all work. Reopening an item takes it back to 1 person within seconds.
+12. **Try the Rovo agent: done Dec 19.** All five starters, "Maya and Ben both out" and creating items from chat work, and Rovo shows its own confirmation card before creating. In one fresh chat the agent went to that card without showing the draft first, so for the video ask "Maya is on leave for six weeks. What do we need to hand over?" first, then ask it to create the items. The agent picker lists two Understudy agents; the first (yellow) one is the one tested.
+13. **Turn on the MCP tools and try them.** The tools are turned on for the demo site (done Dec 19). What's left is yours, because it needs your sign-in:
     ```powershell
     claude mcp add --transport http understudy https://mcp.atlassian.com/forge/884b533a-90bf-4407-a2b5-bfa1d5f67aa6
     ```
     Run `/mcp` in Claude Code and sign in. Copy `skills/service-coverage` to `~/.claude/skills/service-coverage`, then ask "How safe is payments-api right now?" and "Who should review my ledger pull request?" Send me the exact tool names the client shows, and anything that differs from docs/BONUS-MCP.md (the URL, the admin path, the sign-in).
-14. **Check the nightly alerts.** The app comments as itself, so first check that the app's user can browse, create work items and add comments in the alert space (the space's permission scheme; apps usually get these through the "atlassian-addons-project-access" role). As a Jira admin, choose the **Alert space** in Settings, **Alerts** (that creates the watch item) and leave **Alerts** on. Then wait a night: `npx forge logs` should show a "Nightly recompute" line with an `alert` result and no error (I found no CLI command that runs a scheduled trigger on demand). The first night only records a baseline. To see a real comment, make a lane drop after that (for example, delete a closed handover item that was keeping a lane at two) and wait for the next night. When a comment does appear, it's on the "Understudy coverage watch" work item in the alert space, for example "payments-api: only one person now could take an incident (was 2 people)." Watch the item to check the email arrives.
-15. **Publish the skill openly.** The MCP bonus mentions open-source skill files, but this repo is private and has no license. Either make the repo public, or put `skills/service-coverage` in a small public repo. Add a license file (MIT or Apache-2.0 are common for this) and update the link in docs/BONUS-MCP.md.
-16. **Update the Forge CLI and ship production, before Jan 5, 2027.** From Jan 5, Atlassian blocks deploys of apps with `rovo:mcp` or `rovo:skill` that lack `app.rovo` metadata (docs/RULES.md). Update the CLI, then lint:
+14. **Check the nightly alerts: set up Dec 19, not yet seen posting.** Alerts are on, the alert space is OPS and the watch item is OPS-5. The nightly job has run without errors, but the first night with alerts on only records a baseline. To see a comment, close OPS-3, let one night pass, reopen it, and look at OPS-5 after the next night: it should say payments-api incidents dropped to one person. Watch OPS-5 to check the email arrives.
+15. **Publish the skill openly: done Dec 19.** The repo is public with an MIT license, and docs/BONUS-MCP.md links the skill.
+16. **Production: shipped Dec 19 (2.2.0), with sharing on and the install link in docs/INSTALL.md. Still open: `app.rovo`, before Jan 5, 2027.** From Jan 5, Atlassian blocks deploys of apps with `rovo:mcp` or `rovo:skill` that lack `app.rovo` metadata (docs/RULES.md). Update the CLI, then lint:
     ```powershell
     npm install --save-dev @forge/cli@latest
     ```
@@ -72,22 +79,22 @@ Everything in the repo is built and tested locally (`npm test`, `npm run check`)
           - handover
           - absence
           - reviewers
-    ``` Commit the updated package files. Then:
+    ```
+    Commit the updated package files. Then:
     ```powershell
     npx forge deploy --environment production
     ```
-    In the developer console, open the app's Distribution page, set it to Sharing, and copy the install link.
-17. **Run docs/INSTALL.md twice and time it.** Once on the demo site after a full uninstall, once on the free developer site. Check that steps 2 and 3 work before you touch the optional steps. Take the screenshots the guide asks for and add them to `docs/img/`.
-18. **Submit the Marketplace listing.** Follow docs/MARKETPLACE.md: partner profile, listing copy, screenshots, privacy policy page, Free pricing, then submit. Copy the review ticket link. Then test the install link again in a private window, because I couldn't confirm that listing doesn't affect sharing.
+17. **Run docs/INSTALL.md on the free developer site and time it.** The install page opens with the right name, permissions, support contact and privacy policy, and steps 2 and 3 were checked on the demo site, which runs the same code. What nobody has done yet is install production on a clean site, so do this before you submit. Screenshots are in `docs/img/`.
+18. **Marketplace listing: skipped (your decision, Dec 19).** Don't select the Marketplace bonus. docs/MARKETPLACE.md stays in case you change your mind.
 
 ## Dec 21: submit
 
-19. **Record the video** from docs/VIDEO-SCRIPT.md: about 3:50 (never past 4:15), no music, fictional names only, no outside logos. Reset first as the production notes say. In sample mode a closed item stays Practice by design, so say the full-credit line over the Practice panel. For the MCP beat, record Claude Code in a terminal with the welcome banner cleared. Upload it to YouTube as Public.
+19. **Record the video** from docs/VIDEO-SCRIPT.md: about 3:50 (never past 4:15), no music, fictional names only, no outside logos. Reset first as the production notes say: on the demo site, delete OPS-1 to OPS-4 and OPS-6 (keep OPS-5, the alert watch item), then open Understudy, which forgets the deleted items. The headline should say 3 services. In sample mode a closed item stays Practice by design, so say the full-credit line over the Practice panel. For the MCP beat, record Claude Code in a terminal with the welcome banner cleared. Upload it to YouTube as Public.
 20. **Sourced numbers: checked on Dec 18.** The truck-factor figures were wrong in the PRD (46% and 28%); the paper says 34% have a truck factor of one and 31% of two, and the docs and video card now say so. Panopto's 42% and $47M match its 2018 release (the $47M is a modeled cost for a business of about 17,700 people). CodeScene's "two or three developers" is from its own terminology page. Nothing left to do here.
 21. **Submit**, as early as you have a working install link and video. Edits stay open until Dec 22, 12:00 pm PT.
     - Category: Apps for Software Teams, with a one-line reason, for example "context for managers to see who can step in on each service".
-    - Bonuses: you may select several. Select Best apps with Teamwork Graph integration, Best Agents (Rovo/Assignable), Best app with Atlassian MCP, and Best Marketplace published app. A submission can win only one bonus.
-    - Write-ups: Teamwork Graph = docs/BONUS-TEAMWORK-GRAPH.md, Agents = docs/BONUS-AGENTS.md, MCP = docs/BONUS-MCP.md (plus the public link to the skill from step 15), Marketplace = the review ticket link from step 18 (or the listing link if it's approved).
+    - Bonuses: you may select several. Select Best apps with Teamwork Graph integration, Best Agents (Rovo/Assignable), and Best app with Atlassian MCP. A submission can win only one bonus.
+    - Write-ups: Teamwork Graph = docs/BONUS-TEAMWORK-GRAPH.md, Agents = docs/BONUS-AGENTS.md, MCP = docs/BONUS-MCP.md (plus the public link to the skill from step 15).
     - Paste docs/DESCRIPTION.md, docs/TECHNOLOGY.md and docs/INSTALL.md, plus the install link and the video link.
     - Fields the PRD didn't plan for: the **App ID** from the developer console, the project start date (Dec 17, 2026), the Forge feedback and **AI tools** questions (answer honestly that you built with Claude Code), the survey questions and the eligibility checkboxes. See docs/RULES.md.
 
@@ -110,7 +117,7 @@ Deleting handover items is a fine way to reset the demo: the delete event remove
 
 Each of these will either work or fail with a clear error in Settings or in `npx forge logs`, and none of them blocks the demo, because the bundled sample is always the fallback.
 
-- **The issue-event filter.** The trigger only fires for work items labelled `understudy` (`event.issue.fields.labels.includes('understudy')`), so Understudy isn't invoked on every issue update. If Jira can't evaluate that expression, `onError: RECEIVE_AND_LOG` lets events through and logs it; the handler still ignores items that aren't handover items. Check `npx forge logs` once after closing a handover item. Removing the label from an item stops Understudy tracking it.
+- **The issue-event filter: checked Dec 19.** Jira sends `labels: null` in the event even for labelled items, so the filter lets null through and skips only items whose labels show they aren't handover items. The handler looks each item up and ignores the rest. Removing the label from an item can stop Understudy tracking it.
 - **Event and action payloads.** The issue trigger reads `event.issue.id` and `event.eventType`, and the Rovo actions read `payload.service`, `payload.person`, `payload.space` and `payload.draft`. These match the current docs, but I haven't watched them in the logs.
 - **The panel's display condition.** `displayConditions` with `entityPropertyEqualTo` on the issue property `understudy.handover` = `'true'`. If the panel never shows, even on new handover items, the condition's value format is the likely cause; step 11 checks it.
 - **MCP details.** The server URL, the admin path to turn tools on, and how tool names appear in clients come from Atlassian's `rovo:mcp` docs (a Preview feature). Step 13 checks them.

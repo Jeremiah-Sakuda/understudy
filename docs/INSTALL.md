@@ -11,17 +11,20 @@ You need to be an admin on the Jira site, and the site needs at least one Jira s
 1. Open the [install link](https://developer.atlassian.com/console/install/884b533a-90bf-4407-a2b5-bfa1d5f67aa6?signature=AYABeHUCT67gey4atu00Yw3TWb4AAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBdZRwn1xBV9D%2BEsQ7VQdJlAAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDJN3RU4Gr8%2FZV25mugIBEIA7DzAZhMhPx4xXCdTJQM9ylPQJIY%2BsVdFusofC2Jk7dT5fJBBiDWZgKla%2FoCf110gPeXXIRmH%2BW7pa9OwAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgEJoFHgcrQL44Ht1O06pNpUAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMqsIP9tOKOCgnTPk3AgEQgDvvodPQsoibc2J1CQn4diKYjMgu5kL4tT7fineYLA928w7%2Fb66ZWGClhdZ9XNbIDiXxxbHRRwGMiE9bmgAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAXA%2FiMfbm14HqRctalLoF7oAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAwpVMGvulJCIQqRKhMCARCAOxcIW8ubs55tMWktWVcD5tc7W8IsOv1%2F%2BaQVk99s66u8QU9Wr5%2BPR9JbtPKPxgy8NLMJTg5CIc7ZymB6AgAAAAAMAAAQAAAAAAAAAAAAAAAAACHqMy%2FzpGud0xm8UeA4Vp3%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADI2nQK8xt8P43CG5%2FdUFjG%2BpX5s97roG1gJYMUM7WuHwHawmdHSAlA8mWeNLuld3DAbFDNJ6q4nzb7rUGfeOO9jHQU%3D&product=jira).
 2. Pick your Jira site and select **Get app** (or **Install**), then approve the permissions.
 
-<!-- screenshot: docs/img/01-install.png -->
+![The install page: Understudy for Jira, with a Get app button and the permissions it asks for](img/01-install.png)
 
 ## 2. Open Understudy and plan Maya's leave
 
 1. In Jira, open **Apps** in the top bar, then **Understudy**.
 2. The **Coverage** tab opens with a headline: 3 services rest on one person or nobody, with the worst lanes named below it. Services are listed riskiest first, each with three lanes: code, incidents and docs. Red means nobody could step in, yellow means one person.
+
+![The Coverage tab: 3 services rest on one person or nobody, and the table of services by lane](img/02-coverage.png)
+
 3. In the **Try it in 30 seconds** box, select **Plan Maya's leave**.
 
 The **Plan an absence** tab opens with Maya Lindqvist, Parental leave and dates (six weeks, starting three weeks from today) filled in. Four lanes fall to one person or nobody: ledger code, ledger docs, payments-api incidents and payments-api docs. Three runbooks have no other editor. You can also pick several people at once.
 
-<!-- screenshot: docs/img/03-map.png -->
+![Plan an absence: four lanes fall to one person or nobody while Maya is away, and three pages only Maya has edited](img/03-absence.png)
 
 ## 3. Finish the core loop
 
@@ -67,9 +70,7 @@ The bundled copy is enough for everything above. To see the same company come fr
 5. Under **Teamwork Graph connectors**, select **Connect** next to **Fernhill sample**.
 6. Name the connection **Fernhill sample**, accept the connector terms, and select **Connect**.
 
-<!-- screenshot: docs/img/02-connections.png -->
-
-Loading takes under a minute. <!-- measured time: fill in after the install test --> In Understudy, **Settings**, **Sources** says how many objects and people are in Teamwork Graph, and **Check sources** reads them back. The line under the map on the **Coverage** tab says where each lane's data came from: code and incidents from Teamwork Graph, docs from the bundled copy, because the graph keeps only pages edited in about the last 30 days.
+Loading takes under a minute. In Understudy, **Settings**, **Sources** says how many objects and people are in Teamwork Graph, and **Check sources** reads them back. The line under the map on the **Coverage** tab says where each lane's data came from: code and incidents from Teamwork Graph, docs from the bundled copy, because the graph keeps only pages edited in about the last 30 days.
 
 ## 8. Optional: your own data
 
