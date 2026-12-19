@@ -6,6 +6,12 @@ import { invoke } from '@forge/bridge';
  * jira:issuePanel: on a handover work item, says which gap it closes and whether it has
  * counted yet. On any other work item it says so in one line.
  */
+// What counts as real work in each lane, for the panel's "fades unless" line.
+const REAL_WORK = {
+  code: 'authoring or reviewing a pull request',
+  incidents: 'handling an incident',
+  docs: 'editing a runbook or page',
+};
 const countLabel = (n) => (n === 0 ? 'nobody' : n === 1 ? 'one person' : `${n} people`);
 
 function Panel() {
@@ -45,8 +51,8 @@ function Panel() {
   } else {
     status = (
       <Text>
-        Done. It counts as practice for now and fades within weeks unless {h.personName} does real work in {lane}, such as handling
-        an incident, reviewing a pull request or editing a page.
+        Done. It counts as practice for now and fades within weeks unless {h.personName} does real work in {lane}, such as
+        {REAL_WORK[h.lane] ?? 'real work in that lane'}.
       </Text>
     );
   }
