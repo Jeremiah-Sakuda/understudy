@@ -129,7 +129,7 @@ function Headline({ services }) {
   }
   const blankNote = blank.length ? (
     <Text>
-      No {blank.join(' or ')} data was found on this site, so {blank.length === 1 ? "that lane isn't" : "those lanes aren't"} counted. Check the
+      No data for {blank.join(' or ')} was found on this site, so {blank.length === 1 ? "that lane isn't" : "those lanes aren't"} counted. Check the
       service map in Settings if you expected some.
     </Text>
   ) : null;

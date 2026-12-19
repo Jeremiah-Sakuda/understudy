@@ -66,7 +66,7 @@ export function describeAllCoverage(dataset, { now } = {}) {
   }
   const blank = LANE_URGENCY.filter((l) => cov.services.some((s) => s.lanes[l].noData)).map((l) => LANE_LABELS[l].toLowerCase());
   if (blank.length === LANES.length) return 'No code, incidents or docs have been read for these services yet, so I can\'t say who could step in. Open Understudy and choose Read latest data, or check the service map.';
-  const blankNote = blank.length ? `No ${list(blank)} data was found on this site, so I can't say who could step in there.` : '';
+  const blankNote = blank.length ? `No data for ${blank.join(' or ')} was found on this site, so I can't say who could step in there.` : '';
   if (!thin.length && blankNote) return `Every lane with data has at least two people who could step in. ${blankNote}`;
   if (!thin.length) return `Every lane of all ${cov.services.length} services has at least two people who could step in.`;
   thin.sort((a, b) => a.n - b.n || LANE_URGENCY.indexOf(a.lane) - LANE_URGENCY.indexOf(b.lane));
