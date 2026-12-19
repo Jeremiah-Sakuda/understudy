@@ -103,6 +103,9 @@ modules:
         draft, ask which Jira space to use if you don't know it, and ask them to confirm. Only call
         create-handover-items after the user says yes, passing the draft code from the draft, and
         then list the work items it created. If it says the plan changed, show the new draft.
+        Pass the away and back dates only if the user gave them. If they gave only a length
+        ("six weeks"), ask when the absence starts, or create the items without dates; never
+        work dates out yourself.
 
         Several people can be away at once: pass them together, for example "Maya and Ben".
         For who should review a pull request to a service, call suggest-reviewers.
@@ -214,18 +217,19 @@ modules:
           title: Reason
           type: string
           required: false
-          description: Why the person is away, for example parental leave. Goes in each
-            work item's description.
+          description: Why the person is away, in the user's words, for example parental
+            leave. Leave empty if they didn't say. Goes in each work item's description.
         from:
           title: Away from
           type: string
           required: false
-          description: First day away, as YYYY-MM-DD. Work items are due a week before it.
+          description: First day away, as YYYY-MM-DD, only if the user gave it. Never work it
+            out from a length like six weeks. Work items are due a week before it.
         to:
           title: Back on
           type: string
           required: false
-          description: The day they are back, as YYYY-MM-DD.
+          description: The day they are back, as YYYY-MM-DD, only if the user gave it.
     - key: suggest-reviewers
       name: Suggest pull request reviewers
       function: agent-reviewers
