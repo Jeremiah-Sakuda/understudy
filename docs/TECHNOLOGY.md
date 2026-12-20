@@ -49,6 +49,7 @@ Thirteen Forge functions back these modules: the page, gadget and panel resolver
 | `write:object:jira`, `read:object:jira`, `delete:object:jira` | The connector's ingestion |
 | `read:jira-work`, `write:jira-work` | Create handover work items and set their `understudy.handover` property, read their status, search live-mode incidents, list spaces, create the coverage watch item and comment on it |
 | `read:jira-user` | Names for live-mode people and for the absence-plan log |
+| `report:personal-data` | The weekly report of stored account IDs, so closed accounts are forgotten |
 | `storage:app` | Connector status in Forge KVS |
 
 There is no `permissions.external` block: the app makes no calls outside Atlassian.

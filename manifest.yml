@@ -299,6 +299,8 @@ permissions:
     - read:jira-work
     - write:jira-work
     - read:jira-user
+    # Weekly report of stored account IDs, so closed accounts are forgotten.
+    - report:personal-data
     # Forge storage (KVS for connector status).
     - storage:app
     # graph:connector ingestion of the Fernhill sample.
