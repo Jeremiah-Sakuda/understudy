@@ -73,8 +73,15 @@ export async function onIssueEvent(event) {
 
 /** scheduledTrigger, weekly: personal data reporting for stored Atlassian accounts. */
 export async function privacyReport() {
-  const result = await reportPersonalData((accounts) => privacy.reportPersonalData(accounts));
-  console.log('Personal data report', JSON.stringify(result));
+  try {
+    const result = await reportPersonalData((accounts) => privacy.reportPersonalData(accounts));
+    console.log('Personal data report', JSON.stringify(result));
+  } catch (err) {
+    // On a refusal the Forge helper rejects with the raw HTTP response, not an Error, which would
+    // crash the function with no reason in the log. The next weekly run tries again.
+    const body = typeof err?.text === 'function' ? await err.text().catch(() => '') : '';
+    console.error('Personal data report failed:', err?.status ?? '', String(body || err?.message || err).slice(0, 300));
+  }
 }
 
 /** avi:forge:installed:app and avi:forge:upgraded:app: create tables up front. */
