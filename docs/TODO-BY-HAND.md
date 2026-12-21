@@ -6,7 +6,7 @@ Everything in the repo is built and tested locally (`npm test`, `npm run check`)
 
 1. **Create a free developer site** (go.atlassian.com/cloud-dev), create any Jira space on it, and run docs/INSTALL.md there with the install link. Time it. (Steps 10 and 17.)
 2. ~~Try the MCP tools~~: done Dec 21. (Step 13.)
-3. **Reset the demo and record the video.** (Step 19.)
+3. **Record the video.** The demo was reset on Dec 21: OPS-1 to OPS-4 and OPS-6 deleted, OPS-5 kept, headline back to 3 services. (Step 19.)
 4. **Submit on Devpost before Dec 22, 12:00 pm PT.** (Step 21.)
 5. ~~Look at OPS-5 for the nightly alert~~: done Dec 21. (Step 14.)
 6. **By Jan 5:** add `app.rovo` once the Forge CLI accepts it, or don't deploy after that date. (Step 16.)
