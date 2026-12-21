@@ -2,10 +2,10 @@
 
 Everything in the repo is built and tested locally (`npm test`, `npm run check`). What's left needs your Atlassian login, a browser, or your judgment. In order, by PRD day.
 
-## What's left (updated Dec 19)
+## What's left (updated Dec 21)
 
 1. **Create a free developer site** (go.atlassian.com/cloud-dev), create any Jira space on it, and run docs/INSTALL.md there with the install link. Time it. (Steps 10 and 17.)
-2. **Try the MCP tools** from Claude Code: one command and a sign-in. (Step 13.)
+2. ~~Try the MCP tools~~: done Dec 21. (Step 13.)
 3. **Reset the demo and record the video.** (Step 19.)
 4. **Submit on Devpost before Dec 22, 12:00 pm PT.** (Step 21.)
 5. **Look at OPS-5 on the demo site** after a night or two for the nightly alert. Not needed to submit. (Step 14.)
@@ -55,11 +55,7 @@ The rest of this file is the detail and the record of what was checked.
 
 11. **Walk the core loop: done Dec 19** in the OPS space ("Fernhill Ops", made for this). Four gaps, the plan (Diego 76%, Fatima 67%, Ben and Tomás close theirs), four work items due Jan 2, the panel going from Open to Practice, 1 person to 2 people on Coverage, the trigger, and the log all work. Reopening an item takes it back to 1 person within seconds.
 12. **Try the Rovo agent: done Dec 19.** All five starters, "Maya and Ben both out" and creating items from chat work, and Rovo shows its own confirmation card before creating. In one fresh chat the agent went to that card without showing the draft first, so for the video ask "Maya is on leave for six weeks. What do we need to hand over?" first, then ask it to create the items. The agent picker lists two Understudy agents; the first (yellow) one is the one tested.
-13. **Turn on the MCP tools and try them.** The tools are turned on for the demo site (done Dec 19). What's left is yours, because it needs your sign-in:
-    ```powershell
-    claude mcp add --transport http understudy https://mcp.atlassian.com/forge/884b533a-90bf-4407-a2b5-bfa1d5f67aa6
-    ```
-    Run `/mcp` in Claude Code and sign in. Copy `skills/service-coverage` to `~/.claude/skills/service-coverage`, then ask "How safe is payments-api right now?" and "Who should review my ledger pull request?" Send me the exact tool names the client shows, and anything that differs from docs/BONUS-MCP.md (the URL, the admin path, the sign-in).
+13. **Turn on the MCP tools and try them: done Dec 21.** Tools must be turned on for **both** of the app's installs on the site, Jira and Confluence: with only Jira on, the server answered "not allowed to expose its tools over the external MCP endpoint on this site". Claude Code lists the tools as `get-service-coverage_development`, `suggest-reviewers_development` and so on (the suffix is the environment). "How safe is payments-api right now?" and "Who should review my ledger pull request?" both answer correctly (ledger: Maya to review, Diego as second reviewer). The sign-in page asks you to pick the site from a dropdown before Accept turns on.
 14. **Check the nightly alerts: set up Dec 19, not yet seen posting.** Alerts are on, the alert space is OPS and the watch item is OPS-5. The nightly job has run without errors, but the first night with alerts on only records a baseline. To see a comment, close OPS-3, let one night pass, reopen it, and look at OPS-5 after the next night: it should say payments-api incidents dropped to one person. Watch OPS-5 to check the email arrives.
 15. **Publish the skill openly: done Dec 19.** The repo is public with an MIT license, and docs/BONUS-MCP.md links the skill.
 16. **Production: shipped Dec 19 (2.2.0), with sharing on and the install link in docs/INSTALL.md. Still open: `app.rovo`, before Jan 5, 2027.** From Jan 5, Atlassian blocks deploys of apps with `rovo:mcp` or `rovo:skill` that lack `app.rovo` metadata (docs/RULES.md). Update the CLI, then lint:
@@ -110,6 +106,8 @@ Found while writing the docs. None blocks the demo, but each is worth a fix if t
 - **In sample mode, nothing turns Practice into "Counts in full".** The bundled history is re-dated to today on every read, so it never counts as new work after a handover. This is deliberate (it used to make old sample work flip items to full credit during judging). Full credit needs new work in live data.
 
 - **Teamwork Graph drops documents untouched for about 30 days.** Live docs coverage from the graph therefore sees recent editors only; a page that hasn't been touched in a month counts as nobody keeping it current, which is arguably the right reading, but it is a platform limit rather than a choice. Confluence pages come through `CONFLUENCE_CONTRIBUTORS`, which worked on the demo site's real pages (275 rows in the Query Builder).
+
+- **The MCP tools answer from the Confluence install's data.** The app is installed in Jira and in Confluence (the Confluence install is what lets the graph read Confluence pages), and each install keeps its own storage. The MCP server runs the tools in the Confluence install, which has its own settings and no record of handovers made in Jira. In sample mode with no handover items open, both give the same answers; once a handover closes, or in live mode, they can differ (on Dec 21 the page said payments-api incidents had 2 people after OPS-3 closed, the MCP tool still said 1). Handover items created through MCP aren't tracked by the Jira page. The Rovo agent runs in Jira and is not affected. Keep the video's MCP beat to suggest-reviewers on ledger, recorded after the demo reset.
 
 Deleting handover items is a fine way to reset the demo: the delete event removes Understudy's record, and the page also drops items Jira reports as gone, so the gap can be planned again.
 

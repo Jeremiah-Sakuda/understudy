@@ -2,7 +2,7 @@
 
 ## Try it in three steps
 
-1. **Turn the tools on (org or site admin).** admin.atlassian.com, the site's settings, **Connected apps**, **Understudy**, **Details**, then under **Tools** ("Expose tools to MCP-compatible apps") select **Enable tools**.
+1. **Turn the tools on (org or site admin).** admin.atlassian.com, the site's settings, **Connected apps**, **Understudy**, **Details**, then under **Tools** ("Expose tools to MCP-compatible apps") select **Enable tools**. Do this for both of Understudy's installs (Jira and Confluence) if it has two.
 2. **Add the server to Claude Code**, then run `/mcp`, choose **understudy** and sign in with your Atlassian account:
    ```powershell
    claude mcp add --transport http understudy https://mcp.atlassian.com/forge/884b533a-90bf-4407-a2b5-bfa1d5f67aa6
@@ -57,7 +57,7 @@ The skill is open source under the MIT license: [skills/service-coverage/SKILL.m
 ## How a judge connects
 
 1. **Install Understudy** on a Jira site with Rovo, as in docs/INSTALL.md.
-2. **Turn the tools on for the site.** External MCP exposure is off by default and set per site. An org or site admin goes to admin.atlassian.com, **Apps**, **Sites**, picks the site, **Connected apps**, **Understudy**, **Tools**, and turns Understudy's tools on.
+2. **Turn the tools on for the site.** External MCP exposure is off by default and set per site. An org or site admin goes to admin.atlassian.com, **Apps**, **Sites**, picks the site, **Connected apps**, **Understudy**, **Tools**, and turns Understudy's tools on, for the Jira and the Confluence install alike.
 3. **Add the server to an MCP client.** The URL is `https://mcp.atlassian.com/forge/884b533a-90bf-4407-a2b5-bfa1d5f67aa6` (the UUID at the end of the app's ID, `ari:cloud:ecosystem::app/884b533a-90bf-4407-a2b5-bfa1d5f67aa6`). For Claude Code:
    ```powershell
    claude mcp add --transport http understudy https://mcp.atlassian.com/forge/884b533a-90bf-4407-a2b5-bfa1d5f67aa6
