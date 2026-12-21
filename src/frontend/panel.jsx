@@ -51,7 +51,7 @@ function Panel() {
   } else {
     status = (
       <Text>
-        Done. It counts as practice for now and fades within weeks unless {h.personName} does real work in {lane}, such as
+        Done. It counts as practice for now and fades within weeks unless {h.personName} does real work in {lane}, such as{' '}
         {REAL_WORK[h.lane] ?? 'real work in that lane'}.
       </Text>
     );

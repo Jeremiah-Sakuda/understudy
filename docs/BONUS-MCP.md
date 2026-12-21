@@ -9,7 +9,9 @@
    ```
 3. **Ask:** "Who should review my ledger pull request?"
 
-`rovo:mcp` is a Forge Preview feature and needs Rovo on the site.
+`rovo:mcp` is a Forge Preview feature and needs Rovo on the site. Tested from Claude Code on Dec 21 against the development install on the demo site (the tool names carry a `_development` suffix there).
+
+**One limit.** If Understudy is installed in Confluence as well as Jira on the same site, the MCP server runs the tools in the Confluence install, which keeps its own storage. Answers then don't include handovers closed in Jira, and items created through `create-handover-items` aren't tracked on the Jira page. With the Jira-only install link, there's one install and no gap.
 
 ## What it is
 

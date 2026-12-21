@@ -347,3 +347,31 @@ Every round-6 finding was confirmed fixed. Round 7 raised:
   - The comment says "a day and a half" and "code, all services".
 
 Checked on the dev site after deploying (2.17.0): the throttle had lifted, and code and incidents were read from Teamwork Graph again. Maya's leave still gives the same four gaps and three runbooks, with incident credit now limited to resolved incidents.
+
+## Round 8, commit 8968f3f: the complete package
+
+The panel judged the full submission for the first time: the Devpost text (docs/SUBMISSION.md), the install guide with screenshots, and docs/VIDEO-SCRIPT.md standing in for the video.
+
+| Judge | Tech | Design | Impact | Innovation | Presentation | Mean |
+|---|---|---|---|---|---|---|
+| 1 | 9.0 | 8.0 | 7.8 | 7.5 | 8.2 | 8.1 |
+| 2 | 8.8 | 8.0 | 7.9 | 7.6 | 8.2 | 8.1 |
+| 3 | 8.7 | 8.1 | 7.9 | 7.5 | 8.0 | 8.0 |
+| **Panel** | **8.83** | **8.03** | **7.87** | **7.53** | **8.13** | **8.08** (+0.03) |
+
+Bonus competitiveness (panel average): Teamwork Graph 8.6, Agents 8.2, MCP 7.5.
+
+Nothing blocks submission. Findings:
+
+- **All three:** the video never says "Teamwork Graph" (judges 2 and 3), and the coverage screenshot showed a leftover "Changes since" banner (judges 1 and 3).
+- **Judge 1:** in live mode the evidence titles come from one user's read and are shown to everyone; handover items created through MCP aren't tracked when the app is also installed in Confluence; the agent write-up overstated how the yes is enforced.
+- **Judge 2:** lead with what's new (practice credit, review routing), name a manager's outcome, show that live mode isn't a hardcoded path, and say the MCP test ran on the development install.
+- **Judge 3:** a missing space in the issue panel ("such ashandling"), "1 of 15 lanes have" in the gadget, script quotes that didn't match the UI, the README linking internal files, and RULES.md still calling the repo private.
+
+### Changes after round 8
+
+- **UI:** the panel's missing space, and "has" for one lane in the gadget.
+- **Screenshot:** the stale banner is cut from docs/img/02-coverage.png.
+- **Video script:** the source line and a Teamwork Graph clause at 0:22; the After-the-task quotes now match the UI.
+- **Submission:** the tagline and short description lead with earned credit and review routing; one line on the manager's outcome and the quarterly review; live mode drafts the service map; the agent paragraph says exactly what enforces the yes; the MCP test names the development install.
+- **Docs:** PRIVACY.md and the known gaps state that live-mode evidence is shared site-wide; BONUS-MCP.md states the two-install limit; README points to the install guide, not internal notes; RULES.md says public and MIT.

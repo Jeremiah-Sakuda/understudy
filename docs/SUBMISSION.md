@@ -7,7 +7,7 @@ Text for each field of the Codegeist 2026 form (codegeist2026.devpost.com), read
 | Field | Value |
 |---|---|
 | Project name | Understudy |
-| Tagline (elevator pitch) | Know who steps in before someone steps away. Coverage per service across code, incidents and docs, turned into Jira handover work before a leave starts. |
+| Tagline (elevator pitch) | Know who steps in before someone steps away. Coverage per service across code, incidents and docs, turned into Jira handover work that only counts once real work follows. |
 | Category | Apps for Software Teams |
 | Bonus prizes | Best apps with Teamwork Graph integration; Best Agents (Rovo/Assignable); Best app with Atlassian MCP. Not Marketplace. |
 | App ID | `884b533a-90bf-4407-a2b5-bfa1d5f67aa6` (full ARI `ari:cloud:ecosystem::app/884b533a-90bf-4407-a2b5-bfa1d5f67aa6`) |
@@ -31,13 +31,17 @@ If the form has a length limit, use this shorter version:
 
 > **Understudy** is a Jira app that answers one question for engineering managers: if this person were away, who else could step in, service by service?
 >
+> Two things set it apart. **Credit is earned, not filed:** a closed handover ticket counts only as practice and fades unless real work in that lane follows. **Review grows coverage:** for a pull request, it suggests one reviewer who knows the code and the person closest to becoming a backup.
+>
 > It reads who recently did the work in three lanes, code (pull requests and reviews), incidents and docs, through Teamwork Graph, and shows each service's weakest lane in words: "payments-api: only one person could take an incident". A code-only bus-factor view would call payments-api safe (4 people know the code); Understudy shows its incident lane rests on Maya.
 >
 > **The core loop, in one sitting:** see coverage; plan an absence (one or several people, a reason and dates); get one concrete task per gap with a suggested understudy and mentor; create them as Jira work items in one click; watch coverage rise as items close. A closed handover counts only as *practice*, which fades within weeks unless real work in that lane follows, so closing a ticket can't fake knowledge. Each night Understudy comments on a watch item if any lane drops to one person or nobody.
 >
 > **Where it runs:** a Jira page, a dashboard gadget, a panel on each handover item, a Rovo agent that can draft and (after a yes) create the handover, and the same five tools for Claude Code, Cursor and VS Code through the Atlassian MCP server. A published skill teaches any agent the rules: a tool call for every fact, never rank people, ask before creating.
 >
-> **Works on install.** A fictional 12-person company ships inside the app, so a judge's empty site shows a real map in two clicks. A Teamwork Graph connector can push the same company into the graph. Live mode reads the site's own repositories, pages and incidents.
+> **Works on install.** A fictional 12-person company ships inside the app, so a judge's empty site shows a real map in two clicks. A Teamwork Graph connector can push the same company into the graph. Live mode reads the site's own repositories, pages and incidents, and drafts the service map from them.
+>
+> **What changes for a manager:** a handover that used to be a hallway conversation becomes four tracked work items, due a week before the leave, and the map shows whether they worked. Platform and SRE leads can run the same view across every service as a quarterly reliability review.
 >
 > **Privacy by design.** Counts per service, never a ranking of people. Absence planning is logged for admins and can be turned off site-wide. It declares no external hosts: everything runs on Atlassian.
 
@@ -55,11 +59,11 @@ Paste or link each file. One-paragraph versions, if the form wants short text:
 
 **Agents** (docs/BONUS-AGENTS.md)
 
-> The Understudy Rovo agent answers coverage questions in chat and acts on them: it drafts a handover, asks which Jira space, and creates the work items only after an explicit yes, using a draft code so a changed plan creates nothing. It has five actions (four reads and one CREATE) and a `service-coverage` skill, and other agents can reuse both. Several people can be away at once ("Maya and Ben"). It never ranks people, and with absence planning turned off it answers in counts only.
+> The Understudy Rovo agent answers coverage questions in chat and acts on them: it drafts a handover, asks which Jira space, and is instructed to create the work items only after the user says yes, and Rovo shows its own confirmation before the CREATE action runs. The create step takes the draft's code and recomputes the plan, so if anything changed since the draft, it creates nothing. It has five actions (four reads and one CREATE) and a `service-coverage` skill, and other agents can reuse both. Several people can be away at once ("Maya and Ben"). It never ranks people, and with absence planning turned off it answers in counts only.
 
 **MCP** (docs/BONUS-MCP.md)
 
-> The same five tools are exposed through the Atlassian MCP server with `rovo:mcp`, so Claude Code, Cursor and VS Code can ask "is ledger safe while Maya is out?" with the user's own permissions. The standout use is in the pull request: a coding agent calls `suggest-reviewers` and tags one person who knows the code plus the person closest to becoming a backup, so review itself grows coverage. Tested from Claude Code on Dec 21. The skill is published as a plain SKILL.md in the public repo.
+> The same five tools are exposed through the Atlassian MCP server with `rovo:mcp`, so Claude Code, Cursor and VS Code can ask "is ledger safe while Maya is out?" with the user's own permissions. The standout use is in the pull request: a coding agent calls `suggest-reviewers` and tags one person who knows the code plus the person closest to becoming a backup, so review itself grows coverage. Tested from Claude Code on Dec 21 against the development install. The skill is published as a plain SKILL.md in the public repo.
 
 ## AI tools question
 

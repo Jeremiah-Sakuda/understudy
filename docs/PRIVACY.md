@@ -6,7 +6,7 @@ Understudy is a Forge app for Jira Cloud, made by Jeremiah Sakuda. This policy e
 
 **Where data is stored.** Understudy runs on Atlassian's Forge platform. Everything it stores is kept in Forge SQL and Forge storage (KVS), inside Atlassian's cloud, for the site where the app is installed. Understudy declares no external hosts, so it can't send data outside Atlassian. The developer has no copy of and no access to your data.
 
-**What it reads.** With your users' permissions, Understudy reads, through Teamwork Graph and the Jira REST API: who authored and reviewed pull requests, who handled incident work items, who created and edited documents and Confluence pages, and the titles, links and dates of that work. It reads Jira users' display names and the list of Jira spaces.
+**What it reads.** With your users' permissions, Understudy reads, through Teamwork Graph and the Jira REST API: who authored and reviewed pull requests, who handled incident work items, who created and edited documents and Confluence pages, and the titles, links and dates of that work. It reads Jira users' display names and the list of Jira spaces. In live mode, the last full read is cached for the whole site, so the titles and links behind a count are the ones the reading user could see; another user who opens that count sees those same titles, even for a repository or space they can't open themselves. Sample mode shows only fictional data.
 
 **What it stores.**
 

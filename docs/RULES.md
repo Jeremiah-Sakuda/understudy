@@ -102,7 +102,7 @@ Ties go to the higher score on the first criterion, then the next, then a judges
 | Category: Apps for Software Teams | Fits "context to ship with confidence". Write the short explanation on the form. |
 | Bonus: Teamwork Graph | Qualifies: the connector pushes data into the graph and the app reads it back. docs/BONUS-TEAMWORK-GRAPH.md |
 | Bonus: Agents | Qualifies, and stronger than before: `rovo:agent` with five actions, including a CREATE action that runs only after the user confirms, plus a reusable `rovo:skill` that other agents can use. The official name is "Best Agents (Rovo/Assignable)". docs/BONUS-AGENTS.md |
-| Bonus: MCP | **Now entered.** `rovo:mcp` exposes the five actions as tools on the Atlassian MCP server, and `skills/service-coverage/SKILL.md` is the open skill file. The repo is private and has no license yet, so publishing the skill openly is a by-hand step. docs/BONUS-MCP.md |
+| Bonus: MCP | **Now entered.** `rovo:mcp` exposes the five actions as tools on the Atlassian MCP server, and `skills/service-coverage/SKILL.md` is the open skill file. The repo is public with an MIT license, and the skill is published there. docs/BONUS-MCP.md |
 | Bonus: Marketplace | Not entered (decided Dec 19). The install link is shared directly; docs/MARKETPLACE.md is kept in case that changes |
 | One bonus at most | A submission can win at most one bonus prize. Entering four raises the odds of winning one; it can't win more. |
 | Video rules | The script runs about 3:47 (hard max 4:15, well under the 5-minute limit), no music, fictional names, no outside logos |

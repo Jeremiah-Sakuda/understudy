@@ -25,7 +25,7 @@ A Forge app for Jira, for engineering managers planning an absence: parental lea
 - **Two data modes.** A bundled fictional company (Fernhill Payments) that works on install, also loadable into Teamwork Graph by the app's own connector, or the site's own data with a drafted service map.
 - **Runs on Atlassian.** No external hosts; everything is stored in Forge SQL and KVS.
 
-**Start here:** [docs/TODO-BY-HAND.md](docs/TODO-BY-HAND.md) lists the steps that need your Atlassian login.
+**Start here:** [docs/INSTALL.md](docs/INSTALL.md) gets you from the install link to Maya's handover in about two minutes.
 
 ## Layout
 
@@ -103,5 +103,4 @@ Then follow [docs/INSTALL.md](docs/INSTALL.md) from step 2.
 - [Marketplace listing kit](docs/MARKETPLACE.md) (not submitted)
 - [Codegeist 2026 rules summary](docs/RULES.md)
 - [Video script](docs/VIDEO-SCRIPT.md)
-- [Simulated judging log](docs/JUDGING.md)
-- [Things only you can do](docs/TODO-BY-HAND.md)
+- [Build notes and known gaps](docs/TODO-BY-HAND.md)
