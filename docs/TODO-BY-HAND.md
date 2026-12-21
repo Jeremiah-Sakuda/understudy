@@ -8,7 +8,7 @@ Everything in the repo is built and tested locally (`npm test`, `npm run check`)
 2. ~~Try the MCP tools~~: done Dec 21. (Step 13.)
 3. **Reset the demo and record the video.** (Step 19.)
 4. **Submit on Devpost before Dec 22, 12:00 pm PT.** (Step 21.)
-5. **Look at OPS-5 on the demo site** after a night or two for the nightly alert. Not needed to submit. (Step 14.)
+5. ~~Look at OPS-5 for the nightly alert~~: done Dec 21. (Step 14.)
 6. **By Jan 5:** add `app.rovo` once the Forge CLI accepts it, or don't deploy after that date. (Step 16.)
 
 The rest of this file is the detail and the record of what was checked.
@@ -56,7 +56,7 @@ The rest of this file is the detail and the record of what was checked.
 11. **Walk the core loop: done Dec 19** in the OPS space ("Fernhill Ops", made for this). Four gaps, the plan (Diego 76%, Fatima 67%, Ben and Tomás close theirs), four work items due Jan 2, the panel going from Open to Practice, 1 person to 2 people on Coverage, the trigger, and the log all work. Reopening an item takes it back to 1 person within seconds.
 12. **Try the Rovo agent: done Dec 19.** All five starters, "Maya and Ben both out" and creating items from chat work, and Rovo shows its own confirmation card before creating. In one fresh chat the agent went to that card without showing the draft first, so for the video ask "Maya is on leave for six weeks. What do we need to hand over?" first, then ask it to create the items. The agent picker lists two Understudy agents; the first (yellow) one is the one tested.
 13. **Turn on the MCP tools and try them: done Dec 21.** Tools must be turned on for **both** of the app's installs on the site, Jira and Confluence: with only Jira on, the server answered "not allowed to expose its tools over the external MCP endpoint on this site". Claude Code lists the tools as `get-service-coverage_development`, `suggest-reviewers_development` and so on (the suffix is the environment). "How safe is payments-api right now?" and "Who should review my ledger pull request?" both answer correctly (ledger: Maya to review, Diego as second reviewer). The sign-in page asks you to pick the site from a dropdown before Accept turns on.
-14. **Check the nightly alerts: set up Dec 19, not yet seen posting.** Alerts are on, the alert space is OPS and the watch item is OPS-5. The nightly job has run without errors, but the first night with alerts on only records a baseline. To see a comment, close OPS-3, let one night pass, reopen it, and look at OPS-5 after the next night: it should say payments-api incidents dropped to one person. Watch OPS-5 to check the email arrives.
+14. **Check the nightly alerts: done Dec 21.** With OPS-3 closed, a run recorded payments-api incidents at 2 people; after reopening it, the next run commented on OPS-5: "payments-api: only one person now could take an incident (was 2 people)." Each install (Jira, Confluence) runs its own schedule; only the Jira one has the alert settings.
 15. **Publish the skill openly: done Dec 19.** The repo is public with an MIT license, and docs/BONUS-MCP.md links the skill.
 16. **Production: shipped Dec 19 (2.2.0), with sharing on and the install link in docs/INSTALL.md. Still open: `app.rovo`, before Jan 5, 2027.** From Jan 5, Atlassian blocks deploys of apps with `rovo:mcp` or `rovo:skill` that lack `app.rovo` metadata (docs/RULES.md). Update the CLI, then lint:
     ```powershell
