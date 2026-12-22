@@ -1,6 +1,6 @@
 # Codegeist 2026 rules (summary)
 
-Official rules: https://codegeist2026.devpost.com/rules (read Dec 17, 2026). This is a summary for planning; the official page wins if anything here differs. Note that `codegeist.devpost.com` is the 2024 edition.
+Official rules: https://codegeist2026.devpost.com/rules (read Dec 17, 2026, checked again Dec 22). This is a summary for planning; the official page wins if anything here differs. Note that `codegeist.devpost.com` is the 2024 edition.
 
 ## Dates (Pacific Time)
 
@@ -105,7 +105,7 @@ Ties go to the higher score on the first criterion, then the next, then a judges
 | Bonus: MCP | **Now entered.** `rovo:mcp` exposes the five actions as tools on the Atlassian MCP server, and `skills/service-coverage/SKILL.md` is the open skill file. The repo is public with an MIT license, and the skill is published there. docs/BONUS-MCP.md |
 | Bonus: Marketplace | Not entered (decided Dec 19). The install link is shared directly; docs/MARKETPLACE.md is kept in case that changes |
 | One bonus at most | A submission can win at most one bonus prize. Entering four raises the odds of winning one; it can't win more. |
-| Video rules | The script runs about 3:47 (hard max 4:15, well under the 5-minute limit), no music, fictional names, no outside logos |
+| Video rules | Runs about 3:47 (limit 5 minutes). No music, fictional names, and no third-party trademarks on screen or spoken: the statistics card names no company, and the MCP scene shows a plain terminal |
 | Technology explanation and bonus write-ups | docs/TECHNOLOGY.md, docs/BONUS-TEAMWORK-GRAPH.md, docs/BONUS-AGENTS.md, docs/BONUS-MCP.md, docs/MARKETPLACE.md |
 | App ID, AI tools question, start date, survey | **New to the plan:** on the form, not in the PRD |
 | Participation prize | **At risk:** 11,371 people had registered by Dec 17, and only the first 300 eligible submissions get swag. Submit as soon as the install link works rather than waiting for Dec 21; edits are allowed until the deadline. |
