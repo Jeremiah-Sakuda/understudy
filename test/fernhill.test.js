@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fernhill from '../src/sample/fernhill.data.js';
-import { computeCoverage, planHandovers, rebaseDataset, simulateAbsence, LANES } from '../src/engine/index.js';
+import { computeCoverage, diffSnapshots, planHandovers, rebaseDataset, simulateAbsence, toSnapshot, LANES } from '../src/engine/index.js';
 
 const NOW = Date.parse(fernhill.asOf);
 const MAYA = 'fh-maya';
@@ -185,4 +185,29 @@ test('closing many handover items does not farm coverage: practice is capped per
   const chloe = lane.contributors.find((c) => c.personId === 'fh-chloe');
   assert.ok(chloe.practiceWeight <= 1 + 1e-9, 'practice adds at most 1');
   assert.ok(!lane.understudies.some((u) => u.personId === 'fh-chloe'), 'ten closed tickets alone do not make an understudy');
+});
+
+test('practice never makes a lane look safe: map, headline, agent, gaps and alerts agree', async () => {
+  const { publicCoverage, alertLines } = await import('../src/backend/service.js');
+  const { describeAllCoverage } = await import('../src/backend/agent.js');
+  const ben = planHandovers(fernhill, { now: NOW, absentPersonId: MAYA }).find((x) => x.id === 'payments-api:incidents').candidate.personId;
+  const closed = new Date(NOW).toISOString();
+  const ds = { ...fernhill, synthetic: true, handovers: [{ id: 'h', serviceId: 'payments-api', lane: 'incidents', personId: ben, createdAt: closed, closedAt: closed }] };
+  const before = computeCoverage(fernhill, { now: NOW });
+  const after = computeCoverage(ds, { now: NOW });
+  const svc = publicCoverage(after).find((s) => s.id === 'payments-api');
+  assert.equal(svc.lanes.incidents.count, 2);
+  assert.equal(svc.lanes.incidents.state, 'single', 'one person plus one in practice stays amber');
+  assert.equal(svc.coverage, 1);
+  assert.match(describeAllCoverage(ds, { now: NOW }), /payments-api incidents: only one person could step in, plus 1 in practice\./);
+  // The change is reported as practice, and isn't an alert.
+  const changes = diffSnapshots(toSnapshot(before), toSnapshot(after));
+  assert.deepEqual(changes, [{ serviceId: 'payments-api', lane: 'incidents', from: 1, to: 2, fromPractice: 0, toPractice: 1 }]);
+  assert.deepEqual(alertLines(changes, fernhill.services), []);
+  // Maya's leave still leaves a gap there, with Ben named as practice.
+  const gap = simulateAbsence(ds, MAYA, { now: NOW }).gaps.find((g) => g.serviceId === 'payments-api' && g.lane === 'incidents');
+  assert.deepEqual([gap.before, gap.after, gap.afterPractice], [2, 1, 1]);
+  // Losing a real person behind someone in practice does alert.
+  const lines = alertLines([{ serviceId: 'payments-api', lane: 'incidents', from: 3, to: 2, fromPractice: 1, toPractice: 1 }], fernhill.services);
+  assert.match(lines[1], /only one person now could take an incident, plus 1 in practice/);
 });

@@ -16,14 +16,23 @@ export function decayWeight(ageDays, tauDays = DEFAULT_SCORING.tauDays) {
 }
 
 /**
- * The weakest lanes of one service. Lanes with no data on the whole site are left out: having
+ * How safe a lane is, as opposed to how many people count in it: people who are there only through
+ * practice never lift a lane to "shared". 0 is nobody, 1 is one person (or practice only), 2+ is held.
+ */
+export function sureCount(count, practiceCount = 0) {
+  return count <= 0 ? 0 : Math.max(1, count - practiceCount);
+}
+
+/**
+ * The weakest lanes of one service, judged without practice. Lanes with no data on the whole site are left out: having
  * nothing to count isn't the same as nobody being able to step in.
  */
 export function weakest(lanes) {
   const known = LANES.filter((l) => !lanes[l].noData);
   const counted = known.length ? known : LANES;
-  const coverage = Math.min(...counted.map((l) => lanes[l].count));
-  return { coverage, weakestLanes: counted.filter((l) => lanes[l].count === coverage), noData: !known.length };
+  const sure = (l) => sureCount(lanes[l].count, lanes[l].practiceCount);
+  const coverage = Math.min(...counted.map(sure));
+  return { coverage, weakestLanes: counted.filter((l) => sure(l) === coverage), noData: !known.length };
 }
 
 /**

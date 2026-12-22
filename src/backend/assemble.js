@@ -82,9 +82,16 @@ export function datasetFromGraph(results, services) {
   // The last editor is dated by the page's last update. Collaborators are only known to have
   // touched the page at some point, so they are dated by its creation: one fresh edit by
   // someone else must not make everyone ever listed look recent.
+  // Contributors are a history too: with one on a page the last update was theirs, with several
+  // nobody can say whose it was.
+  const contributorsOf = new Map();
+  for (const { person, artifact } of results.CONFLUENCE_CONTRIBUTORS ?? []) {
+    contributorsOf.set(artifact.id, (contributorsOf.get(artifact.id) ?? new Set()).add(person.personId));
+  }
+  const contributedAt = (a) => (contributorsOf.get(a.id).size === 1 ? a.updatedAt ?? a.createdAt : a.createdAt ?? a.updatedAt);
   const editorRows = [
     ...(results.DOC_EDITORS ?? []).map((r) => ({ ...r, at: r.artifact.updatedAt ?? r.artifact.createdAt })),
-    ...(results.CONFLUENCE_CONTRIBUTORS ?? []).map((r) => ({ ...r, at: r.artifact.updatedAt ?? r.artifact.createdAt })),
+    ...(results.CONFLUENCE_CONTRIBUTORS ?? []).map((r) => ({ ...r, at: contributedAt(r.artifact) })),
     ...(results.DOC_COLLABORATORS ?? []).map((r) => ({ ...r, at: r.artifact.createdAt ?? r.artifact.updatedAt })),
   ];
   for (const { person, artifact, at } of editorRows) {

@@ -96,7 +96,8 @@ export async function createHandoverIssue({ projectKey, summary, lines, labels, 
 export async function getIssueResolution(issueId, { asUser = false } = {}) {
   const requester = asUser ? api.asUser() : api.asApp();
   const res = await requester.requestJira(route`/rest/api/3/issue/${issueId}?fields=status,resolutiondate`);
-  if (res.status === 404 || res.status === 403) return { exists: false, missing: res.status === 404 };
+  // 404 can mean deleted or just hidden from this account, so callers must not read it as deleted.
+  if (res.status === 404 || res.status === 403) return { exists: false };
   const body = await ok(res, 'Read work item');
   const f = body.fields ?? {};
   const done = f.status?.statusCategory?.key === 'done';

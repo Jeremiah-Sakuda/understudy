@@ -1,11 +1,16 @@
 import { LANES } from './constants.js';
+import { sureCount } from './coverage.js';
 
 /** Counts only: snapshots never store people or weights. A lane with no data is null. */
 export function toSnapshot(coverage) {
   const cells = {};
   for (const s of coverage.services) {
     cells[s.id] = { coverage: s.coverage };
-    for (const lane of LANES) cells[s.id][lane] = s.lanes[lane].noData ? null : s.lanes[lane].count;
+    for (const lane of LANES) {
+      const l = s.lanes[lane];
+      cells[s.id][lane] = l.noData ? null : l.count;
+      if (!l.noData && l.practiceCount) cells[s.id].practice = { ...cells[s.id].practice, [lane]: l.practiceCount };
+    }
   }
   return { computedAt: coverage.computedAt, cells };
 }
@@ -20,11 +25,19 @@ export function diffSnapshots(prev, next) {
     for (const lane of LANES) {
       // To or from "no data" isn't people gained or lost.
       if (old[lane] == null || cell[lane] == null) continue;
-      if (old[lane] !== cell[lane]) changes.push({ serviceId, lane, from: old[lane], to: cell[lane] });
+      const fromPractice = old.practice?.[lane] ?? 0;
+      const toPractice = cell.practice?.[lane] ?? 0;
+      if (old[lane] === cell[lane] && fromPractice === toPractice) continue;
+      const row = { serviceId, lane, from: old[lane], to: cell[lane] };
+      if (fromPractice || toPractice) Object.assign(row, { fromPractice, toPractice });
+      changes.push(row);
     }
   }
   return changes;
 }
+
+/** How safe a changed lane was and is, without practice. */
+export const sureChange = (c) => ({ from: sureCount(c.from, c.fromPractice), to: sureCount(c.to, c.toPractice) });
 
 /**
  * Alerts: compare only the cells we trust, and carry the old baseline forward for the rest.
@@ -42,7 +55,14 @@ export function trustedDiff(baseline, current, untrusted = new Set()) {
     cells[serviceId] = { ...cell };
     if (!old) continue;
     // A lane with no data now keeps its last known count, so a real drop still shows later.
-    for (const lane of LANES) if (skip(serviceId, lane) || cell[lane] == null) cells[serviceId][lane] = old[lane] ?? null;
+    for (const lane of LANES) {
+      if (!skip(serviceId, lane) && cell[lane] != null) continue;
+      cells[serviceId][lane] = old[lane] ?? null;
+      const { [lane]: _, ...practice } = cells[serviceId].practice ?? {};
+      if (old.practice?.[lane]) practice[lane] = old.practice[lane];
+      delete cells[serviceId].practice;
+      if (Object.keys(practice).length) cells[serviceId].practice = practice;
+    }
   }
   return { changes, nextBaseline: { ...current, cells } };
 }

@@ -1,6 +1,6 @@
 import { LANES } from './constants.js';
 import { toContributions } from './contributions.js';
-import { coverageFromContributions, weakest } from './coverage.js';
+import { coverageFromContributions, sureCount, weakest } from './coverage.js';
 
 const asSet = (ids) => new Set([].concat(ids ?? []).filter(Boolean));
 
@@ -70,8 +70,12 @@ export function simulateAbsence(dataset, personIds, opts = {}) {
       if (b.understudies.some((u) => away.has(u.personId))) {
         holds.push({ serviceId: sBefore.id, lane, count: b.count });
       }
-      if (a.count < b.count && a.count <= 1) {
-        gaps.push({ serviceId: sBefore.id, serviceName: sBefore.name, lane, before: b.count, after: a.count });
+      // Someone there only through practice doesn't make the lane safe while its expert is away.
+      if (a.count < b.count && sureCount(a.count, a.practiceCount) <= 1) {
+        const gap = { serviceId: sBefore.id, serviceName: sBefore.name, lane, before: b.count, after: a.count };
+        if (b.practiceCount) gap.beforePractice = b.practiceCount;
+        if (a.practiceCount) gap.afterPractice = a.practiceCount;
+        gaps.push(gap);
       }
     }
   });

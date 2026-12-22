@@ -1,4 +1,4 @@
-import { LANES, LANE_LABELS, computeCoverage, planHandovers, simulateAbsence, suggestReviewers } from '../engine/index.js';
+import { LANES, LANE_LABELS, computeCoverage, planHandovers, simulateAbsence, suggestReviewers, sureCount } from '../engine/index.js';
 import { loadDataset } from './data.js';
 import { addAudit, getSettings } from './db.js';
 import { createHandovers, planCode } from './service.js';
@@ -60,8 +60,9 @@ export function describeAllCoverage(dataset, { now } = {}) {
   for (const svc of cov.services) {
     for (const lane of LANE_URGENCY) {
       if (svc.lanes[lane].noData) continue;
-      const n = svc.lanes[lane].count;
-      if (n <= 1) thin.push({ name: dataset.services.find((x) => x.id === svc.id)?.name ?? svc.id, lane, n });
+      const { count, practiceCount } = svc.lanes[lane];
+      const n = sureCount(count, practiceCount);
+      if (n <= 1) thin.push({ name: dataset.services.find((x) => x.id === svc.id)?.name ?? svc.id, lane, n, count, practice: practiceCount });
     }
   }
   const blank = LANE_URGENCY.filter((l) => cov.services.some((s) => s.lanes[l].noData)).map((l) => LANE_LABELS[l].toLowerCase());
@@ -71,7 +72,7 @@ export function describeAllCoverage(dataset, { now } = {}) {
   if (!thin.length) return `Every lane of all ${cov.services.length} services has at least two people who could step in.`;
   thin.sort((a, b) => a.n - b.n || LANE_URGENCY.indexOf(a.lane) - LANE_URGENCY.indexOf(b.lane));
   const services = new Set(thin.map((t) => t.name));
-  const lines = thin.map((t) => `${t.name} ${LANE_LABELS[t.lane].toLowerCase()}: ${t.n === 0 ? 'nobody could step in' : 'only one person could step in'}.`);
+  const lines = thin.map((t) => `${t.name} ${LANE_LABELS[t.lane].toLowerCase()}: ${t.n === 0 ? 'nobody could step in' : t.count === t.practice ? `only ${t.practice} in practice, with no real work there yet` : `only one person could step in${t.practice ? `, plus ${t.practice} in practice` : ''}`}.`);
   return [
     `${services.size} of ${cov.services.length} services rest on one person or nobody in at least one lane, riskiest first:`,
     ...lines,
@@ -108,8 +109,9 @@ export function describeAbsence(dataset, personQuery, { now } = {}) {
   const person = { id: found.people.map((p) => p.id), name: list(found.people.map((p) => p.name)) };
   const sim = simulateAbsence(dataset, person.id, { now });
   if (!sim.gaps.length) return `While ${person.name} ${found.people.length > 1 ? 'are' : 'is'} away, no lane drops to one person or nobody.`;
-  const count = (n) => (n === 0 ? 'nobody' : n === 1 ? 'one person' : `${n} people`);
-  const gaps = sim.gaps.map((g) => `${g.serviceName} ${LANE_LABELS[g.lane].toLowerCase()} would go from ${count(g.before)} to ${count(g.after)}.`);
+  const people = (n) => (n === 0 ? 'nobody' : n === 1 ? 'one person' : `${n} people`);
+  const count = (n, practice = 0) => (!practice ? people(n) : n === practice ? `${practice} in practice` : `${people(n - practice)} plus ${practice} in practice`);
+  const gaps = sim.gaps.map((g) => `${g.serviceName} ${LANE_LABELS[g.lane].toLowerCase()} would go from ${count(g.before, g.beforePractice)} to ${count(g.after, g.afterPractice)}.`);
   const several = found.people.length > 1;
   const pages = sim.soleEditorPages.length
     ? `Pages only ${person.name} ${several ? 'have' : 'has'} edited: ${sim.soleEditorPages.map((p) => p.title).join(', ')}.`

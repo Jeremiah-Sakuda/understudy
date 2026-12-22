@@ -13,6 +13,13 @@ const REAL_WORK = {
   docs: 'editing a runbook or page',
 };
 const countLabel = (n) => (n === 0 ? 'nobody' : n === 1 ? 'one person' : `${n} people`);
+// Practice is named separately, so finishing the task never reads as full cover.
+const laneNow = (count, practice = 0) =>
+  !practice
+    ? `${countLabel(count)} could step in here`
+    : count === practice
+      ? `nobody with real work could step in here, and ${practice} ${practice === 1 ? 'person is' : 'people are'} in practice`
+      : `${countLabel(count - practice)} could step in here, plus ${practice} in practice`;
 
 function Panel() {
   const [state, setState] = useState({ loading: true });
@@ -62,7 +69,7 @@ function Panel() {
       <Stack space="space.050">
         <Text weight="semibold">Closes a gap in {lane}</Text>
         <Text>
-          Understudy for this lane: {h.personName}. Today {countLabel(h.count)} could step in here.
+          Understudy for this lane: {h.personName}. Today {laneNow(h.count, h.practiceCount)}.
         </Text>
       </Stack>
       <Lozenge appearance={!h.closedAt ? 'inprogress' : h.evidenced ? 'success' : 'moved'}>

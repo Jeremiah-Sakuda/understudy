@@ -66,11 +66,24 @@ const issueLink = (key) => (
   </Link>
 );
 
-function CountLozenge({ count, bold }) {
-  return (
-    <Lozenge appearance={STATE_APPEARANCE[stateOf(count)]} isBold={bold}>
-      {countLabel(count)}
+/** "1 person + 1 in practice": people with real work first, practice said separately. */
+const laneLabel = (count, practice = 0) =>
+  !practice ? countLabel(count) : count === practice ? `${practice} in practice` : `${countLabel(count - practice)} + ${practice} in practice`;
+
+/** Color and count come from real work only; people in practice are shown beside it, never as green. */
+function CountLozenge({ count, practice = 0, bold }) {
+  const real = count - practice;
+  const lozenge = (
+    <Lozenge appearance={STATE_APPEARANCE[count > 0 ? stateOf(Math.max(1, real)) : 'none']} isBold={bold}>
+      {practice && !real ? laneLabel(count, practice) : countLabel(real)}
     </Lozenge>
+  );
+  if (!practice || !real) return lozenge;
+  return (
+    <Inline space="space.075" alignBlock="center">
+      {lozenge}
+      <Text weight="medium">+ {practice} in practice</Text>
+    </Inline>
   );
 }
 
@@ -95,7 +108,7 @@ function ErrorMessage({ error }) {
 /** Riskiest first: lowest coverage, then fewest people across all lanes. */
 const byRisk = (a, b) =>
   a.coverage - b.coverage ||
-  LANES.reduce((n, l) => n + a.lanes[l].count, 0) - LANES.reduce((n, l) => n + b.lanes[l].count, 0) ||
+  LANES.reduce((n, l) => n + a.lanes[l].sure, 0) - LANES.reduce((n, l) => n + b.lanes[l].sure, 0) ||
   a.name.localeCompare(b.name);
 
 const SEVERITY = { incidents: 0, code: 1, docs: 2 };
@@ -108,14 +121,14 @@ const RISK_TEXT = {
 /** The worst lanes in words: "payments-api: only one person could take an incident". */
 function topRisks(services, limit = 4) {
   return services
-    .flatMap((s) => LANES.filter((l) => !s.lanes[l].noData && s.lanes[l].count <= 1).map((l) => ({ s, l, n: s.lanes[l].count })))
+    .flatMap((s) => LANES.filter((l) => !s.lanes[l].noData && s.lanes[l].sure <= 1).map((l) => ({ s, l, n: s.lanes[l].sure, practice: s.lanes[l].practiceCount })))
     .sort((a, b) => a.n - b.n || SEVERITY[a.l] - SEVERITY[b.l] || a.s.name.localeCompare(b.s.name))
     .slice(0, limit)
-    .map(({ s, l, n }) => `${s.name}: ${RISK_TEXT[l][n]}`);
+    .map(({ s, l, n, practice }) => `${s.name}: ${RISK_TEXT[l][n]}${practice ? ` (${practice} in practice)` : ''}`);
 }
 
 function Headline({ services }) {
-  const cells = services.flatMap((s) => LANES.filter((l) => !s.lanes[l].noData).map((l) => s.lanes[l].count));
+  const cells = services.flatMap((s) => LANES.filter((l) => !s.lanes[l].noData).map((l) => s.lanes[l].sure));
   const blank = LANES.filter((l) => services.some((s) => s.lanes[l].noData)).map(laneName);
   const none = cells.filter((n) => n === 0).length;
   const single = cells.filter((n) => n === 1).length;
@@ -168,12 +181,7 @@ function LaneCell({ service, lane, onOpen }) {
   return (
     <Pressable xcss={cellButton} onClick={() => onOpen(service, lane)}>
       <Inline space="space.075" alignBlock="center">
-        <CountLozenge count={l.count} />
-        {l.practiceCount > 0 && (
-          <Text size="small" color="color.text.subtle">
-            {l.practiceCount} in practice
-          </Text>
-        )}
+        <CountLozenge count={l.count} practice={l.practiceCount} />
         <Text size="small" color="color.text.subtle">
           ›
         </Text>
@@ -194,7 +202,7 @@ function CoverageMap({ overview, onOpenCell }) {
     key: s.id,
     cells: [
       { key: s.name, content: <Text weight="semibold">{s.name}</Text> },
-      ...LANES.map((lane) => ({ key: `${lane}-${s.lanes[lane].count}`, content: <LaneCell service={s} lane={lane} onOpen={onOpenCell} /> })),
+      ...LANES.map((lane) => ({ key: `${lane}-${s.lanes[lane].count}-${s.lanes[lane].practiceCount}`, content: <LaneCell service={s} lane={lane} onOpen={onOpenCell} /> })),
       // DynamicTable sorts by cell key: coverage first, then the risk order above.
       { key: s.coverage * 100 + i, content: s.noData ? <Lozenge>No data</Lozenge> : <CountLozenge count={s.coverage} bold /> },
     ],
@@ -251,7 +259,7 @@ function EvidenceModal({ cell, onClose, onPlan }) {
         <ModalBody>
           <Stack space="space.200">
             <Text>
-              {countLabel(cell.service.lanes[cell.lane].count)} could step in here. This is the work behind that count,
+              {laneLabel(cell.service.lanes[cell.lane].count, cell.service.lanes[cell.lane].practiceCount)} could step in here. This is the work behind that count,
               newest first. {LANE_HINTS[cell.lane]} in the last few months counts most.
             </Text>
             {state.loading && <Spinner label="Loading the work behind this count" />}
@@ -290,13 +298,15 @@ function EvidenceModal({ cell, onClose, onPlan }) {
 function ChangeSummary({ delta, services }) {
   if (!delta?.changes?.length) return null;
   const name = (id) => services.find((s) => s.id === id)?.name ?? id;
-  const rising = delta.changes.filter((c) => c.to > c.from);
+  const rising = delta.changes.filter((c) => c.to >= c.from);
+  // Green only when real work did it; a rise through practice is news, not success.
+  const solid = rising.length === delta.changes.length && delta.changes.every((c) => !c.toPractice);
   return (
-    <SectionMessage appearance={rising.length === delta.changes.length ? 'success' : 'information'} title={`Changes since ${dateLabel(delta.since)}`}>
+    <SectionMessage appearance={solid ? 'success' : 'information'} title={`Changes since ${dateLabel(delta.since)}`}>
       <Stack space="space.050">
         {delta.changes.map((c) => (
           <Text key={`${c.serviceId}-${c.lane}`}>
-            {name(c.serviceId)} {laneName(c.lane)}: {countLabel(c.from).toLowerCase()} to {countLabel(c.to).toLowerCase()}
+            {name(c.serviceId)} {laneName(c.lane)}: {laneLabel(c.from, c.fromPractice).toLowerCase()} to {laneLabel(c.to, c.toPractice).toLowerCase()}
           </Text>
         ))}
       </Stack>
@@ -348,8 +358,8 @@ function HowWeCount() {
   return (
     <Text size="small" color="color.text.subtle">
       How we count: someone is an understudy in a lane once they have about two pieces of recent work there and at least a quarter of
-      the most active person's. Work fades over about three months. A finished handover counts as practice, which fades within weeks
-      unless real work follows, and closing more handover items adds no more. The headline lists incidents first, then code, then docs:
+      the most active person's. Work fades over about three months. A finished handover counts as practice: it shows beside the count,
+      never turns a lane green, and fades within weeks unless real work follows. Closing more handover items adds no more. The headline lists incidents first, then code, then docs:
       an incident nobody can take hurts soonest.
     </Text>
   );
@@ -462,8 +472,8 @@ function WhatIfResult({ result, onPlan }) {
     cells: [
       { key: 'service', content: <Text weight="semibold">{g.serviceName}</Text> },
       { key: 'lane', content: <Text>{LANE_LABELS[g.lane]}</Text> },
-      { key: 'now', content: <CountLozenge count={g.before} /> },
-      { key: 'after', content: <CountLozenge count={g.after} bold /> },
+      { key: 'now', content: <CountLozenge count={g.before} practice={g.beforePractice} /> },
+      { key: 'after', content: <CountLozenge count={g.after} practice={g.afterPractice} bold /> },
     ],
   }));
   return (
@@ -589,7 +599,7 @@ function HandoverPlan({ overview, personId: absentId, personName, absence, proje
             <Text weight="semibold">
               {p.serviceName} {laneName(p.lane)}
             </Text>
-            <CountLozenge count={p.after} />
+            <CountLozenge count={p.after} practice={p.afterPractice} />
           </Stack>
         ),
       },
@@ -620,10 +630,9 @@ function HandoverPlan({ overview, personId: absentId, personName, absence, proje
           <Text>—</Text>
         ) : p.projected > p.after ? (
           <Stack space="space.050">
-            <CountLozenge count={p.projected} />
+            <CountLozenge count={p.projected} practice={(p.afterPractice ?? 0) + 1} />
             <Text size="small" color="color.text.subtle">
-              {countLabel(p.after)} → {countLabel(p.projected).toLowerCase()}, as practice: fades unless {p.candidate.name.split(' ')[0]} does real work
-              there
+              Practice fades within weeks unless {p.candidate.name.split(' ')[0]} does real work there
             </Text>
           </Stack>
         ) : (
@@ -666,7 +675,7 @@ function HandoverPlan({ overview, personId: absentId, personName, absence, proje
       )}
       <Text>
         Each task gives one person real exposure to a lane. A finished task counts as practice right away, and as full credit once that
-        person does real work in the lane.
+        person does real work in the lane.{personId ? '' : " A lane where someone is already in practice isn't listed again."}
       </Text>
       <ErrorMessage error={error} />
       {!plan && !error && <Spinner label="Building the plan" />}
@@ -692,7 +701,7 @@ function HandoverPlan({ overview, personId: absentId, personName, absence, proje
           />
           {open.length > 0 && (
             <Text>
-              Doing all {open.length}: {closes === open.length ? 'every gap gains a person.' : `${plural(closes, 'gap gains', 'gaps gain')} a person now; ${plural(open.length - closes, 'needs', 'need')} more than one task or some real work in the lane.`}
+              Doing all {open.length}: {closes === open.length ? 'every gap gains a person in practice.' : `${plural(closes, 'gap gains', 'gaps gain')} a person in practice; ${plural(open.length - closes, 'needs', 'need')} more than one task or some real work in the lane.`}
             </Text>
           )}
           <Stack space="space.100">

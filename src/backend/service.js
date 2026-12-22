@@ -3,6 +3,8 @@ import {
   LANE_LABELS,
   computeCoverage,
   coverageState,
+  sureChange,
+  sureCount,
   staleParts,
   diffSnapshots,
   evidenceFor,
@@ -47,7 +49,11 @@ export function publicCoverage(coverage) {
     state: coverageState(s.coverage),
     weakestLanes: s.weakestLanes,
     lanes: Object.fromEntries(
-      LANES.map((l) => [l, { count: s.lanes[l].count, practiceCount: s.lanes[l].practiceCount ?? 0, noData: Boolean(s.lanes[l].noData), state: coverageState(s.lanes[l].count) }]),
+      LANES.map((l) => {
+        const { count, practiceCount = 0, noData } = s.lanes[l];
+        const sure = sureCount(count, practiceCount);
+        return [l, { count, practiceCount, sure, noData: Boolean(noData), state: coverageState(sure) }];
+      }),
     ),
   }));
 }
@@ -90,9 +96,11 @@ export async function recompute() {
 // ---------------------------------------------------------------- page data
 
 /**
- * Re-checks handover items as the signed-in user: closed, reopened or deleted. The issue trigger
- * reads as the app, which can miss items in projects the app user can't browse; this is the
- * backstop. Open items first, then the newest closed ones, 20 in all.
+ * Re-checks handover items as the signed-in user: closed or reopened. The issue trigger reads as
+ * the app, which can miss items in projects the app user can't browse; this is the backstop.
+ * Jira answers "not found" both for a deleted item and for one this viewer can't see, so an item
+ * that can't be read is left alone: only Jira's delete event removes a record.
+ * Open items first, then the newest closed ones, 20 in all.
  */
 async function reconcileHandovers(dataset) {
   const tracked = dataset.handovers.filter((h) => h.issueId);
@@ -107,9 +115,6 @@ async function reconcileHandovers(dataset) {
       changed++;
     } else if (res?.exists && !res.done && h.closedAt) {
       await setHandoverClosed(h.id, null); // reopened: the practice no longer counts
-      changed++;
-    } else if (res?.missing) {
-      await deleteHandover(h.id); // deleted in Jira: free the gap for a new item
       changed++;
     }
   }
@@ -376,7 +381,8 @@ export async function handleIssueEvent(event) {
     return { handled: true, changed: true, deleted: true, delta: await recompute() };
   }
   const res = await getIssueResolution(issueId);
-  const closedAt = res.exists && res.done ? res.resolvedAt : null;
+  if (!res.exists) return { handled: true, changed: false }; // the app can't see it, which says nothing about its status
+  const closedAt = res.done ? res.resolvedAt : null;
   if ((closedAt ?? null) === (handover.closedAt ?? null)) return { handled: true, changed: false };
   await setHandoverClosed(handover.id, closedAt);
   const delta = await recompute();
@@ -436,6 +442,7 @@ export async function getIssueHandover({ issueId }) {
       personName: h.personName,
       closedAt: h.closedAt ?? null,
       count: lane?.count ?? 0,
+      practiceCount: lane?.practiceCount ?? 0,
       counted: Boolean(mine),
       practice: Boolean(mine?.practice),
       evidenced: Boolean(h.closedAt) && hasRealWorkSince(dataset, h),
@@ -512,7 +519,7 @@ export async function getGadget() {
   const { dataset } = await loadDataset(settings);
   const coverage = computeCoverage(dataset);
   const services = publicCoverage(coverage);
-  const cells = services.flatMap((s) => LANES.filter((l) => !s.lanes[l].noData).map((l) => s.lanes[l].count));
+  const cells = services.flatMap((s) => LANES.filter((l) => !s.lanes[l].noData).map((l) => s.lanes[l].sure));
   const weekAgo = await snapshotAtOrBefore(settings.mode, new Date(Date.now() - 7 * 86_400_000).toISOString()).catch(() => null);
   const changes = diffSnapshots(weekAgo, toSnapshot(coverage));
   const total = (s) => LANES.reduce((n, l) => n + s.lanes[l].count, 0);
@@ -560,11 +567,20 @@ export function alertLines(changes, services) {
   const name = (id) => services.find((s) => s.id === id)?.name ?? id;
   const count = (n) => (n === 0 ? 'nobody' : n === 1 ? 'one person' : `${n} people`);
   const what = { code: 'knows the code', incidents: 'could take an incident', docs: 'has kept the docs up to date' };
-  const drops = changes.filter((c) => c.to < c.from && c.to <= 1);
+  // A lane drops when fewer people count, or when it rests on one person plus practice.
+  const drops = changes.filter((c) => {
+    const sure = sureChange(c);
+    return sure.to <= 1 && (c.to < c.from || sure.to < sure.from);
+  });
+  const now = (c) => {
+    const n = sureChange(c).to;
+    const practice = c.toPractice && c.to > c.toPractice ? `, plus ${c.toPractice} in practice` : '';
+    return `${count(n)} ${n === 1 ? 'now' : 'left who'} ${what[c.lane]}${practice}`.replace('one person now', 'only one person now');
+  };
   if (!drops.length) return [];
   return [
     `Coverage dropped on ${drops.length === 1 ? 'one lane' : `${drops.length} lanes`}:`,
-    ...drops.map((c) => `${name(c.serviceId)}: ${count(c.to)} ${c.to === 1 ? 'now' : 'left who'} ${what[c.lane]} (was ${count(c.from)}).`.replace('one person now', 'only one person now')),
+    ...drops.map((c) => `${name(c.serviceId)}: ${now(c)} (was ${count(c.from)}).`),
     'This usually means recent work moved elsewhere or practice credit faded. Open Understudy to plan a handover.',
   ];
 }

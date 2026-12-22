@@ -92,6 +92,7 @@ export function planHandovers(dataset, opts = {}) {
     for (const s of after.services) {
       for (const lane of LANES) {
         if (s.lanes[lane].noData) continue; // nothing was read here, so it isn't a known gap
+        // A lane whose second person is still in practice isn't planned again: its handover is under way.
         const count = s.lanes[lane].count;
         if (count <= 1) gaps.push({ serviceId: s.id, serviceName: s.name, lane, before: count, after: count });
       }
@@ -146,6 +147,7 @@ export function planHandovers(dataset, opts = {}) {
       candidate: pick ? { personId: pick.person.id, name: pick.person.name, noExposure: pick.inLane === 0 && pick.nearby === 0 } : null,
       mentor: mentorId ? { personId: mentorId, name: mentorName } : null,
       pendingIssueKey: pending?.issueKey ?? null,
+      afterPractice: laneAfter.practiceCount,
       projected: reaches ? gap.after + 1 : gap.after,
       progress: pick ? Math.min(1, Math.round(((pick.inLane + 1) / laneAfter.threshold) * 100) / 100) : 0,
     };

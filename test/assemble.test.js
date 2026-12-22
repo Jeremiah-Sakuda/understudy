@@ -155,3 +155,16 @@ test('page collaborators are dated by the page creation, not its latest edit', (
   assert.equal(editors.aiko, '2026-12-15T00:00:00Z');
   assert.equal(editors.maya, '2026-01-05T00:00:00Z');
 });
+
+test('one fresh Confluence edit does not make every past contributor look recent', () => {
+  const live = [{ id: 'pay', repos: [], confluenceSpaces: ['PAY'] }];
+  const who = (id) => ({ personId: id, name: id, kind: 'atlassian' });
+  const page = (id) => ({ id, title: id, url: `https://acme.atlassian.net/wiki/spaces/PAY/pages/${id}/x`, createdAt: '2025-01-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z' });
+  const g = datasetFromGraph(
+    { CONFLUENCE_CONTRIBUTORS: [{ person: who('a'), artifact: page('1') }, { person: who('b'), artifact: page('1') }, { person: who('a'), artifact: page('2') }] },
+    live,
+  );
+  const at = (pageId) => g.pages.find((p) => p.id === pageId).editors.map((e) => e.at);
+  assert.deepEqual(at('1'), ['2025-01-01T00:00:00Z', '2025-01-01T00:00:00Z'], 'shared page: nobody knows whose edit was last');
+  assert.deepEqual(at('2'), ['2026-12-01T00:00:00Z'], 'a sole contributor made the last update');
+});
