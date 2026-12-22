@@ -46,7 +46,7 @@ Things that could slow review (**verify**):
 
 **Tagline:** Know who steps in before someone steps away.
 
-**Summary:** See, for every service, how many people could step in on code, incidents and docs. Plan an absence before it starts, and turn each gap into assigned Jira work.
+**Summary:** See, for every service, how many people could step in on code, incidents and docs. Plan an absence before it starts, and turn each gap into Jira work.
 
 ### Highlights
 

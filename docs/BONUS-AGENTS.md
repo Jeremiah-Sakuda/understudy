@@ -44,7 +44,7 @@ A team lead can ask it in Rovo Chat, and a coding agent opening a pull request c
 
 ## The skill
 
-`rovo:skill` with key `service-coverage`, loaded from `skills/service-coverage/SKILL.md` (version 1.2) and listed under the agent's `skills`. It declares the five actions as dependencies. The skill holds what any agent needs to use the tools well:
+`rovo:skill` with key `service-coverage`, loaded from `skills/service-coverage/SKILL.md` (version 1.3) and listed under the agent's `skills`. It declares the five actions as dependencies. The skill holds what any agent needs to use the tools well:
 
 - a table from question to tool and inputs (for example, "which services are one person away from trouble" means `draft-handover` with no person, and "who should review a pull request" means `suggest-reviewers`)
 - five rules: call a tool for every name and number, never rank people, get a yes and pass the draft code before creating anything, respect the absence-planning switch, and don't invent scores the tools didn't return
@@ -70,4 +70,4 @@ The answers are the action's own sentences; the agent adds no numbers of its own
 
 ## Why an agent fits here
 
-The moments that trigger Understudy are conversational. "Who could cover ledger next week?" comes up in a planning chat, and "who should review this?" comes up while opening a pull request, not on a dashboard. The agent answers where the question is asked, from the same numbers the manager would see on the map, and it can finish the job: the handover is created in the same conversation, with the user's confirmation checked in code, instead of sending them to another screen.
+The moments that trigger Understudy are conversational. "Who could cover ledger next week?" comes up in a planning chat, and "who should review this?" comes up while opening a pull request, not on a dashboard. The agent answers where the question is asked, from the same numbers the manager would see on the map, and it can finish the job: the handover is created in the same conversation, after the user's yes and a draft-code check in code, instead of sending them to another screen.

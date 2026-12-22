@@ -4,7 +4,7 @@
 
 ## What it does
 
-Understudy is a Jira app for engineering managers. It counts, for every service, how many people could step in if one person were away. It counts three kinds of knowledge: changing the code, running the service during an incident, and explaining it in docs. Then it turns each gap into assigned Jira work before the absence starts.
+Understudy is a Jira app for engineering managers. It counts, for every service, how many people could step in if one person were away. It counts three kinds of knowledge: changing the code, running the service during an incident, and explaining it in docs. Then it turns each gap into Jira work before the absence starts.
 
 The moments it's built for are planned: parental leave, holidays, on-call changes, reorgs and departures. In the demo, Maya Lindqvist starts six weeks of parental leave in three weeks, and her manager Priya wants that leave to be quiet for Maya and for on-call.
 
@@ -51,7 +51,7 @@ When someone is away, a team loses access to whatever only that person knows, an
 
 A worked example from the sample company. Payments-api's code lane has 4 people who could step in, so a code-only bus-factor view rates it safe. Its incidents lane has one: Maya was on 10 of the last 14 payments-api incidents. Plan Maya's leave and that lane falls to nobody, while code still has 3.
 
-What none of these typically do is close the loop. Understudy turns each gap into an assigned Jira work item with a named understudy and mentor, and then checks whether real work followed before it gives full credit.
+What none of these typically do is close the loop. Understudy turns each gap into a Jira work item with a named understudy and mentor, and then checks whether real work followed before it gives full credit.
 
 It doesn't replace them. Understudy doesn't analyze code quality or hotspots, and in live mode it needs a small service map (which it can draft for you) because it doesn't read a catalog.
 

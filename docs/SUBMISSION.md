@@ -9,7 +9,7 @@ Text for each field of the Codegeist 2026 form (codegeist2026.devpost.com), read
 | Project name | Understudy |
 | Tagline (elevator pitch) | Know who steps in before someone steps away. Coverage per service across code, incidents and docs, turned into Jira handover work that only counts once real work follows. |
 | Category | Apps for Software Teams |
-| Bonus prizes | Best apps with Teamwork Graph integration; Best Agents (Rovo/Assignable); Best app with Atlassian MCP. Not Marketplace. |
+| Bonus prizes | Best Agents (Rovo/Assignable). The form allows one. |
 | App ID | `884b533a-90bf-4407-a2b5-bfa1d5f67aa6` (full ARI `ari:cloud:ecosystem::app/884b533a-90bf-4407-a2b5-bfa1d5f67aa6`) |
 | Installation link | The link in docs/INSTALL.md, step 1 (production, Jira) |
 | Code repository | https://github.com/Jeremiah-Sakuda/understudy (public, MIT) |
@@ -21,7 +21,7 @@ Text for each field of the Codegeist 2026 form (codegeist2026.devpost.com), read
 
 ## Why this category (short explanation)
 
-> Apps for Software Teams asks for context that helps dev teams ship with confidence. The most common way a team loses that confidence is quiet: the one person who knows a service goes on leave, and the gap shows up during the next incident. Understudy gives engineering managers that context per service, across code, incidents and docs, and turns each gap into assigned Jira work before the absence starts. It also meets the team where it ships: a reviewer suggestion that grows coverage, in Jira, in Rovo, and in coding agents through MCP.
+> Apps for Software Teams asks for context that helps dev teams ship with confidence. The most common way a team loses that confidence is quiet: the one person who knows a service goes on leave, and the gap shows up during the next incident. Understudy gives engineering managers that context per service, across code, incidents and docs, and turns each gap into Jira work before the absence starts. It also meets the team where it ships: a reviewer suggestion that grows coverage, in Jira, in Rovo, and in coding agents through MCP.
 
 ## Description
 
@@ -88,5 +88,5 @@ Things that cost real time, in case the form asks what to improve:
 
 - [ ] The video is public on YouTube, under 5 minutes, and its link is in the form.
 - [ ] The install link opens the install page for Understudy (production).
-- [ ] Category, three bonuses and the App ID are filled in.
+- [ ] Category, the bonus and the App ID are filled in.
 - [ ] Eligibility and survey checkboxes: **you**.

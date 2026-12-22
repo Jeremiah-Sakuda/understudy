@@ -6,7 +6,7 @@
 
 In three weeks, Maya starts parental leave.
 
-She's a senior engineer on a payments team, and Priya, her manager, wants two things: for Maya to switch off completely, and for the team to be fine without her. So Priya checks the riskiest service, payments-api. Four people know the code. It looks safe.
+She's a senior engineer on a payments team, and Priya, her manager, wants two things: for Maya to switch off completely, and for the team to be fine without her. So Priya checks the service she worries about most, payments-api. Four people know the code. It looks safe.
 
 It isn't. Maya handled 10 of the last 14 payments-api incidents. Four people can change that service. Only one has the recent practice to rescue it.
 
@@ -28,22 +28,26 @@ Understudy brings that habit to software teams, inside Jira.
 
 It also answers where the question comes up. In Rovo, the Understudy agent drafts a handover and creates it only after a yes. Through the Atlassian MCP server, a coding agent can ask who should review a pull request and get two names: someone who knows the code, and a good next person to become a backup. Every review becomes a small rehearsal.
 
+## How it's different
+
+Code-ownership tools read version-control history. Service catalogs record who owns a service. Understudy asks who has recently done the work, in incidents and docs as well as code. Then it turns each gap into Jira work and checks whether real work followed.
+
 ## The idea at the center
 
 **A closed ticket isn't knowledge.** It would have been easy to turn the map green whenever a handover task was marked Done. That would also have made the map useless, because the team would feel safe without being safe. So in Understudy practice is always shown separately, and only real work makes a lane safe.
 
-The second rule came just as early: **count coverage, never rank people.** A tool that shows who knows what could easily become a tool for judging people. Understudy's map shows counts per service. Opening a count does show who did the work, so there are guardrails: no scores or performance ratings, a log of every absence plan for admins, and a switch that turns off both the planning and the names.
+The second rule came just as early: **count coverage, never rank people.** A tool that shows who knows what could easily become a tool for judging people. Understudy's map shows counts per service. Opening a count does show who did the work, so there are guardrails: no scores or performance ratings, a log of absence plans for admins, and a switch that turns off absence planning and hides the names behind each count.
 
 ## How it's built
 
 Understudy is one Forge app that runs entirely on Atlassian, with no outside servers.
 
 - **Teamwork Graph** is what makes the three-lane view possible. It links people to pull requests, documents and incidents in one place. A connector can also load the Fernhill sample into the graph.
-- **Rovo** hosts the agent, its five actions and a reusable skill. Creating work takes a draft first, and if the plan changes in between, nothing is created.
+- **Rovo** hosts the Understudy agent and its five actions: check coverage, simulate an absence, suggest reviewers, draft a handover, and create the work items. It skips gaps already in progress, and creates nothing without a draft that still matches the plan. A reusable skill gives other agents the same workflow.
 - **Atlassian MCP** gives coding agents the same five tools, signed in as the user.
 - **Jira** is home: a page, a dashboard gadget and a panel on every handover item, built with UI Kit, with Forge SQL behind them.
 
-It works the moment it's installed. Fernhill ships inside the app, so an empty site shows a real map right away.
+It works the moment it's installed: Fernhill ships inside the app, so an empty site has a full map to explore. **It isn't only a demo.** An admin can switch to the site's own data. Understudy then drafts a service map from its repositories, Confluence pages and incident spaces, and runs the same scoring on it.
 
 ## Challenges
 

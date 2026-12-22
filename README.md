@@ -2,7 +2,7 @@
 
 **Know who steps in before someone steps away.**
 
-A Forge app for Jira, for engineering managers planning an absence: parental leave, a holiday, an on-call change, a reorg or a departure. It counts, for every service, how many people could step in if someone were away, across three lanes: code, incidents and docs. Then it turns each gap into assigned Jira work. Built for Codegeist 2026 (Apps for Software Teams, entered for the Teamwork Graph, Agents and MCP bonuses).
+A Forge app for Jira, for engineering managers planning an absence: parental leave, a holiday, an on-call change, a reorg or a departure. It counts, for every service, how many people could step in if someone were away, across three lanes: code, incidents and docs. Then it turns each gap into a Jira work item with a named understudy. Built for Codegeist 2026 (Apps for Software Teams, bonus: Best Agents).
 
 ## Try it in 30 seconds
 
