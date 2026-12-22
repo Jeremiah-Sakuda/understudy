@@ -24,7 +24,7 @@ Understudy brings that habit to software teams, inside Jira.
 2. **Plan the absence.** Priya picks Maya and her dates, and the map redraws without her. Four lanes fall to one person or nobody, and three key pages turn out to have no other editor.
 3. **Cast the understudies.** Each gap becomes a concrete task: Ben shadows the next payments incident, Diego pair-reviews the next ledger pull requests. One click creates the Jira work items, due a week before Maya leaves.
 4. **Make sure they rehearse.** When Ben closes the ticket, the map says "1 person + 1 in practice". The lane stays amber, and the practice fades within weeks unless Ben does real incident work.
-5. **Hear about it early.** If a lane drops to one person or nobody, a nightly check comments on a Jira item that managers can watch. (On a team's own data, it checks only what was read in the last day and a half, and says what it skipped.)
+5. **Hear about it early.** If a lane drops to one person or nobody, a nightly check comments on a Jira item that managers can watch.
 
 It also answers where the question comes up. In Rovo, the Understudy agent drafts a handover and creates it only after a yes. Through the Atlassian MCP server, a coding agent can ask who should review a pull request and get two names: someone who knows the code, and a good next person to become a backup. Every review becomes a small rehearsal.
 
@@ -47,10 +47,10 @@ It works the moment it's installed. Fernhill ships inside the app, so an empty s
 
 ## Challenges
 
-- **My own demo broke my own rule.** In an early version, closing Ben's ticket turned payments-api green and took it off the risk list: the exact thing I said a tool shouldn't do. I rebuilt the counting so practice can never make a lane look safe, on the map, in the headline or in the agent's answers.
-- **The graph forgets.** In testing, Teamwork Graph kept only documents edited in about the last 30 days, while knowledge fades over months. The app says which source each lane came from instead of hiding the gap.
-- **Silent events.** Jira often sends a work item's labels as empty even when it has them, so my first filter quietly dropped every update. I found it only by testing on a live site.
-- **Two installs, two memories.** Installed in both Jira and Confluence, the app keeps separate storage for each, so the MCP tools don't see handovers created in Jira. That limit is documented, and it's next on the list.
+- **Deciding what counts.** One drive-by review doesn't make someone a backup, and work from a year ago shouldn't count like last week's. I settled on recent, repeated work, measured against the people who do the most in that lane. Removing an expert can then only lower the count, never flatter it.
+- **Reading months of work.** Teamwork Graph is strongest on recent activity, while knowledge builds up over months. Understudy weighs work by how recent it is, and the map says which source each lane came from.
+- **Catching every update.** Jira often sends a work item's labels as empty, even when it has them. Testing on a live site showed me that, so Understudy checks the item itself instead of trusting the event.
+- **Letting an agent act safely.** Between a draft and a yes, someone's work can change. Each draft carries a code, and if the plan no longer matches it, nothing is created.
 
 ## What I learned
 
@@ -58,9 +58,9 @@ It works the moment it's installed. Fernhill ships inside the app, so an empty s
 
 ## What's next
 
-- Forecasting across the leave. Practice lasts about three weeks and Maya's leave is six, so the plan should say when a second round is due.
-- Trying it with real teams. So far it has been shown on a fictional company, and the test that matters is a real leave that stays quiet.
-- One shared memory across Jira and Confluence.
+- Pilots with real teams, starting with a planned leave.
+- Forecasting across the whole absence, so the plan also says when a second rehearsal is due.
+- One shared history across Jira and Confluence.
 - A Marketplace listing.
 
 ## Try it
