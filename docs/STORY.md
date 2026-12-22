@@ -32,7 +32,7 @@ It also answers where the question comes up. In Rovo, the Understudy agent draft
 
 **A closed ticket isn't knowledge.** It would have been easy to turn the map green whenever a handover task was marked Done. That would also have made the map useless, because the team would feel safe without being safe. So in Understudy practice is always shown separately, and only real work makes a lane safe.
 
-The second rule came just as early: **count coverage, never rank people.** A tool that shows who knows what could easily become a tool for judging people. Understudy's map shows counts per service. The work behind a count does name who did it, so there are no scores or performance ratings, it logs every absence plan for admins, and admins can turn absence planning off entirely.
+The second rule came just as early: **count coverage, never rank people.** A tool that shows who knows what could easily become a tool for judging people. Understudy's map shows counts per service. Opening a count does show who did the work, so there are guardrails: no scores or performance ratings, a log of every absence plan for admins, and a switch that turns off both the planning and the names.
 
 ## How it's built
 
@@ -47,12 +47,12 @@ It works the moment it's installed. Fernhill ships inside the app, so an empty s
 
 ## Challenges
 
-- **Our own demo broke our own rule.** In an early version, closing Ben's ticket turned payments-api green and took it off the risk list: the exact thing we said a tool shouldn't do. We rebuilt the counting so practice can never make a lane look safe, on the map, in the headline or in the agent's answers.
-- **The graph forgets.** In our tests, Teamwork Graph kept only documents edited in about the last 30 days, while knowledge fades over months. The app says which source each lane came from instead of hiding the gap.
-- **Silent events.** Jira often sends a work item's labels as empty even when it has them, so our first filter quietly dropped every update. We found it only by testing on a live site.
+- **My own demo broke my own rule.** In an early version, closing Ben's ticket turned payments-api green and took it off the risk list: the exact thing I said a tool shouldn't do. I rebuilt the counting so practice can never make a lane look safe, on the map, in the headline or in the agent's answers.
+- **The graph forgets.** In testing, Teamwork Graph kept only documents edited in about the last 30 days, while knowledge fades over months. The app says which source each lane came from instead of hiding the gap.
+- **Silent events.** Jira often sends a work item's labels as empty even when it has them, so my first filter quietly dropped every update. I found it only by testing on a live site.
 - **Two installs, two memories.** Installed in both Jira and Confluence, the app keeps separate storage for each, so the MCP tools don't see handovers created in Jira. That limit is documented, and it's next on the list.
 
-## What we learned
+## What I learned
 
 "Who knows this?" is the wrong question, because it always has an answer. "Who *else* knows this?" is the one that finds the risk.
 
