@@ -22,13 +22,13 @@ Its prompt tells it to call an action for every fact, to answer in plain sentenc
 | `simulate-absence` | GET | `person` (one name or several, such as "Maya and Ben") | The lanes that would fall to one person or nobody while they're all away, and the pages only they have edited |
 | `draft-handover` | GET | `person` (optional, one or several) | One task per gap with a suggested understudy and a mentor, or a plan for the current gaps if no person is given. Gaps that already have an open item are marked "Already in progress as KEY". Ends with a draft code, such as "Draft code ZBWJ2G". |
 | `create-handover-items` | CREATE | `draft` (the draft code, required); `person`, `space` (Jira space key), `reason`, `from`, `to` (YYYY-MM-DD), optional; with a start date, items are due a week before it | The keys and summaries of the work items it created, or a plain reason it created nothing |
-| `suggest-reviewers` | GET | `service` | For a pull request to that service: one person who knows the code to review it (with several, the one with the least recent work across the service, to spread the load), plus the person closest to becoming a backup and about how many recent reviews would make them one |
+| `suggest-reviewers` | GET | `service` | For a pull request to that service: one person who knows the code to review it (with several, the one with the least recent work across the service, to spread the load), plus a good next backup (someone with recent work there or nearby) and about how many recent reviews would make them one |
 
 Each action resolves loose input, such as "maya" or "Payments API", to a person or service. When it can't, it answers plainly and lists the services it knows. Each action respects the admin's absence-planning switch: with it off, coverage and reviewer answers give counts without names, and absence planning is declined. Every absence planned through the agent or MCP goes into the same admin log as the page's.
 
-## Confirm before write, enforced in code
+## Confirm before write, with a stale-plan check in code
 
-The draft code is a short hash of which gaps the draft would fill and who takes each. `create-handover-items` recomputes the plan itself. If the code passed with `draft` no longer matches (someone's work or a work item moved since the draft), it creates nothing and says so, with the new code, so the agent shows the new draft and asks again. So the items created are exactly the ones the user said yes to, and the rule doesn't rest on the prompt alone.
+The draft code is a short hash of which gaps the draft would fill and who takes each. `create-handover-items` recomputes the plan itself. If the code passed with `draft` no longer matches (someone's work or a work item moved since the draft), it creates nothing and says so, with the new code, so the agent shows the new draft and asks again. So the gaps and people can't change between the draft and the create step. The yes itself comes from the agent's instructions and Rovo's own confirmation card.
 
 The action also skips gaps that already have an open item, so a repeated call doesn't duplicate work. It runs as the user, so Jira's permissions decide which spaces it can write to. If no space is given and none is set in Understudy, it asks for one instead of guessing.
 

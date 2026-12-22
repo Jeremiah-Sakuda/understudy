@@ -34,9 +34,11 @@ A finished handover work item, such as shadowing an incident or co-editing a run
 
 - Practice fades with a 30-day time constant instead of 90. A ticket closed with nothing behind it drops out of the count within weeks.
 - If that person then does real work in the same service and lane after the item was created, such as handling an incident or reviewing a pull request, the credit is **evidenced** and ages normally.
-- The map shows how many understudies in a lane are there only through practice ("1 in practice"). The issue panel on each handover item says Open, Practice or Counts in full.
+- Practice never makes a lane look safe. The map shows it beside the count ("1 person + 1 in practice"), and colors, the headline, the gadget, the agent's answers and absence gaps are all judged on people with real work. A lane with practice only stays amber. The issue panel on each handover item says Open, Practice or Counts in full.
 
-So closing tickets can't inflate coverage for long. What lasts is the real exposure the ticket set up. Tests: `a closed handover is practice: it fades within weeks unless real work follows`.
+Practice alone lasts about three weeks: on the sample, Ben's practice on payments-api incidents drops out around day 20. One finished before a six-week leave won't outlast it, so real work, or another round, has to follow.
+
+So closing tickets can't make a lane look safe. What lasts is the real exposure the ticket set up. Tests: `a closed handover is practice: it fades within weeks unless real work follows`.
 
 ## Sensitivity
 
@@ -89,7 +91,8 @@ An absence can name several people (a holiday week, a reorg). The rule is the sa
 
 - **Exposure, not skill.** The model counts recent hands-on work. It doesn't know seniority, availability, time zones, or who else is away at the same time. The handover plan avoids people who already carry many lanes (a load penalty), but the manager makes the final call.
 - **Docs history in Teamwork Graph is short.** On the demo site the graph returned only documents touched in roughly the last 30 days (10 of the sample's 30). In live mode the docs lane therefore sees recent editors only. That mostly matches the model, since a page untouched for a month scores low after decay anyway, but it means the 1.5 floor for docs needs two edits inside about a month rather than inside a quarter. Confluence pages read through `atlassian_user_contributed_to_confluence_page` aren't affected. In sample mode the docs lane uses the bundled copy, and the page says why.
-- **Collaborators are dated by the page's creation.** A document's collaborators are listed without dates, so only the last editor gets the page's update time. One fresh edit can't make everyone ever listed on a page look recent, or turn their handover practice into full credit.
+- **Collaborators and Confluence contributors are dated by the page's creation.** They are listed without dates, so only a document's last editor, or a Confluence page's sole contributor, gets the page's update time. A shared Confluence page can therefore look older than it is.
+- **Dates in an absence plan** set due dates and wording. The map shows today's coverage without the person, not a forecast across the leave. One fresh edit can't make everyone ever listed on a page look recent, or turn their handover practice into full credit.
 - **Reviewer and editor times** are approximated from the artifact's last update when the source has no per-person timestamp (Teamwork Graph relationships). The margin test checks the scorer tolerates this.
 - **Incidents in live mode** come from Jira JQL (assignee and resolution) or Teamwork Graph assignees. Who was in the war room, on-call rotations and chat aren't visible yet.
 - **Bursts.** Twenty pull requests in one week count as twenty contributions. Decay limits how long a burst matters, but doesn't cap it.

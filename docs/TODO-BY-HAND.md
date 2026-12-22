@@ -102,7 +102,7 @@ The rest of this file is the detail and the record of what was checked.
 
 Found while writing the docs. None blocks the demo, but each is worth a fix if there's time.
 
-- **The issue panel shows only on items created by this version.** It needs the `understudy.handover` issue property, which the app sets when it creates an item. Handover items created before this version don't have it, so their panel won't appear; create fresh items for the demo.
+- **The issue panel shows only on items created by this version.** It needs the `understudy.handover` issue property, which the app sets when it creates an item. Handover items created before this version don't have it, so their panel won't appear; create fresh items for the demo. On a new item the panel stays closed until someone opens it once from **View app actions**.
 - **In sample mode, nothing turns Practice into "Counts in full".** The bundled history is re-dated to today on every read, so it never counts as new work after a handover. This is deliberate (it used to make old sample work flip items to full credit during judging). Full credit needs new work in live data.
 
 - **Teamwork Graph drops documents untouched for about 30 days.** Live docs coverage from the graph therefore sees recent editors only; a page that hasn't been touched in a month counts as nobody keeping it current, which is arguably the right reading, but it is a platform limit rather than a choice. Confluence pages come through `CONFLUENCE_CONTRIBUTORS`, which worked on the demo site's real pages (275 rows in the Query Builder).
@@ -110,7 +110,7 @@ Found while writing the docs. None blocks the demo, but each is worth a fix if t
 - **Live-mode evidence is shared site-wide.** The cache holds one user's read, so the work titles and links behind a count are shown to everyone who opens Understudy, even where they couldn't open the source. Counts are the same for everyone either way. A fix would show titles only to the account that read them, and roles and counts to others. PRIVACY.md says this.
 - **The MCP tools answer from the Confluence install's data.** The app is installed in Jira and in Confluence (the Confluence install is what lets the graph read Confluence pages), and each install keeps its own storage. Only when the app is installed in Confluence as well as Jira (the judges' install link is Jira only), the MCP server runs the tools in the Confluence install, which has its own settings and no record of handovers made in Jira. In sample mode with no handover items open, both give the same answers; once a handover closes, or in live mode, they can differ (on Dec 21 the page said payments-api incidents had 2 people after OPS-3 closed, the MCP tool still said 1). Handover items created through MCP aren't tracked by the Jira page. The Rovo agent runs in Jira and is not affected. Keep the video's MCP beat to suggest-reviewers on ledger, recorded after the demo reset.
 
-Deleting handover items is a fine way to reset the demo: the delete event removes Understudy's record, and the page also drops items Jira reports as gone, so the gap can be planned again.
+Deleting handover items is a fine way to reset the demo: the delete event removes Understudy's record, so the gap can be planned again. The page itself never drops a record on a "not found", because Jira says the same for items the viewer can't see.
 
 ## Built on documented but untested assumptions
 

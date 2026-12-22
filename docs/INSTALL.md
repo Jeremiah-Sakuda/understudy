@@ -22,17 +22,17 @@ You need to be an admin on the Jira site, and the site needs at least one Jira s
 
 3. In the **Try it in 30 seconds** box, select **Plan Maya's leave**.
 
-The **Plan an absence** tab opens with Maya Lindqvist, Parental leave and dates (six weeks, starting three weeks from today) filled in. Four lanes fall to one person or nobody: ledger code, ledger docs, payments-api incidents and payments-api docs. Three runbooks have no other editor. You can also pick several people at once.
+The **Plan an absence** tab opens with Maya Lindqvist, Parental leave and dates (six weeks, starting three weeks from today) filled in. Four lanes fall to one person or nobody: ledger code, ledger docs, payments-api incidents and payments-api docs. Three pages have no other editor. You can also pick several people at once.
 
 ![Plan an absence: four lanes fall to one person or nobody while Maya is away, and three pages only Maya has edited](img/03-absence.png)
 
 ## 3. Finish the core loop
 
-1. Select **Plan the handover**. Each gap gets a task, a suggested understudy and Maya as mentor. The **After the task** column shows which tasks close their gap on their own, and a handover brief below is ready to copy.
+1. Select **Plan the handover**. Each gap gets a task, a suggested understudy and Maya as mentor. The **After the task** column shows what each task buys: someone in practice, or progress toward it, and a handover brief below is ready to copy.
 2. Choose a Jira space and select **Create 4 work items**. Fernhill's people are fictional, so the items are created unassigned, with the understudy's name in the title, due a week before the leave starts. The new keys link to Jira.
-3. Open the **Shadow the next payments-api incident** item. The **Understudy handover** panel says which gap it closes and shows **Open**.
-4. Move the item to Done, then reload it. The panel now shows **Practice**: a closed handover counts right away, but fades within weeks unless the understudy does real work in that lane.
-5. Back in Understudy, on **Coverage**, select **Read latest data**. Payments-api incidents moves from 1 person to 2 people, the cell shows "1 in practice", and the change is listed at the top.
+3. Open the **Shadow the next payments-api incident** item. If the **Understudy handover** panel isn't showing yet, select the apps button beside the title (**View app actions**), then **Understudy handover**; Jira keeps a new panel closed until it's opened once. The panel says which gap it closes and shows **Open**.
+4. Move the item to Done, then reload it. The panel now shows **Practice**: a closed handover is counted separately from real work, and fades within weeks unless the understudy does real work in that lane. (In sample mode it stays Practice, because the sample's history never counts as new work.)
+5. Back in Understudy, on **Coverage**, select **Read latest data**. Payments-api incidents now reads "1 person + 1 in practice", and the change is listed at the top. The lane stays amber and in the headline, because a closed ticket alone doesn't make it safe.
 
 Select any count to see the pull requests, incidents and pages behind it. To keep an eye on coverage, add the **Understudy coverage** gadget to any Jira dashboard.
 
@@ -74,7 +74,7 @@ Loading takes under a minute. In Understudy, **Settings**, **Sources** says how 
 
 ## 8. Optional: your own data
 
-In **Settings**, a Jira admin can switch to **This site's own data**. Understudy asks you to confirm first, because the map stays empty until you add a service map. Select **Draft from my data** to propose one from your repositories, Confluence pages and any incident-like Jira space, check it, then select **Save service map**. Code and docs come from Teamwork Graph, and incidents from Jira. You can switch back to the sample at any time.
+In **Settings**, a Jira admin can switch to **This site's own data**. Understudy asks you to confirm first, because the map stays empty until you add a service map. Select **Draft from my data** to propose one from your repositories, Confluence pages and any incident-like Jira space, check it, then select **Save service map**. Code and docs come from Teamwork Graph, and incidents from Jira. With the app installed only in Jira, Teamwork Graph may not return Confluence pages; the docs lane then says "No data" and isn't counted as a gap. You can switch back to the sample at any time.
 
 ## Troubleshooting
 
@@ -86,7 +86,7 @@ In **Settings**, a Jira admin can switch to **This site's own data**. Understudy
 | An MCP client connects but lists no Understudy tools | An admin hasn't turned the app's tools on for this site (step 5.1). |
 | A yellow "Some data is still partial" box | A Teamwork Graph query ran out of time on the last read. Select **Read latest data** to fill in the rest. |
 | The panel still says Open after you closed the item | Reload the work item. Panels load once. |
-| No Understudy panel on a work item | The panel shows only on handover items Understudy created. |
+| No Understudy panel on a work item | The panel shows only on handover items Understudy created. On a new one, open it once from the apps button beside the title. |
 | No coverage watch item yet | It's created with the first alert, which needs a lane to drop. Check that an **Alert space** is set in **Settings**, **Alerts**. |
 
 ## Privacy

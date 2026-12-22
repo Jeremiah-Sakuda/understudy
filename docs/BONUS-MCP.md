@@ -27,7 +27,7 @@ Understudy exposes its five coverage tools through the Atlassian MCP server with
 | `simulate-absence` | `person` (one or several, such as "Maya and Ben") | The lanes that would fall to one person or nobody while they're away, and the pages only they have edited | Plan leave or a rotation change from wherever the planning happens |
 | `draft-handover` | `person` (optional) | One task per gap with a suggested understudy and mentor; with no person, the current gaps. Open items are marked in progress. Ends with a draft code. | Turn "who else knows this?" into a list of concrete tasks |
 | `create-handover-items` | `draft` (required); `person`, `space`, `reason`, `from`, `to` (optional) | The Jira work items it created, by key. If the draft code no longer matches the plan, nothing is created. | Finish the job in the same conversation, after the user says yes |
-| `suggest-reviewers` | `service` | One person who knows the service's code to review (picked to spread the load), plus the person closest to becoming a backup and about how many recent reviews would make them one | A coding agent opening a pull request picks reviewers so that review spreads knowledge |
+| `suggest-reviewers` | `service` | One person who knows the service's code to review (picked to spread the load), plus a good next backup (someone with recent work there or nearby) and about how many recent reviews would make them one | A coding agent opening a pull request picks reviewers so that review spreads knowledge |
 
 Each tool answers in plain sentences, so any client can quote it without knowing Understudy's data model. Loose input such as "maya" or "Payments API" resolves to a person or service; unknown names get a plain answer listing what exists.
 
@@ -82,8 +82,8 @@ On the sample company, with no handover items yet:
 
 ## Safety
 
-- **User permissions.** Tools run with the invoking user's permissions. `create-handover-items` creates work items as that user, so Jira decides which spaces they can write to.
-- **No write without a yes, checked in code.** The skill's rules require a draft, a space and an explicit yes before `create-handover-items`. The action recomputes the plan itself; if the draft code it's given no longer matches, it creates nothing. It also skips gaps that already have an open item, so a repeated call doesn't duplicate work.
+- **User permissions.** Tools run as the invoking user. Coverage comes from Understudy's site-wide cache, so everyone gets the same counts. `create-handover-items` creates work items as that user, so Jira decides which spaces they can write to.
+- **A yes before any write, and a stale-plan check in code.** The yes comes from the skill's rules and the client's own tool approval. The rules require a draft, a space and an explicit yes before `create-handover-items`. The action recomputes the plan itself; if the draft code it's given no longer matches, it creates nothing. It also skips gaps that already have an open item, so a repeated call doesn't duplicate work.
 - **Privacy follows the site's switch.** When a Jira admin turns absence planning off, the tools answer coverage and reviewer questions with counts only and decline to plan an absence, exactly as the page and the Rovo agent do. No tool returns weights, scores or rankings, and each absence an MCP client plans is logged for admins, labelled "through Rovo or MCP".
 - **Admin control.** Nothing is exposed until an admin turns the tools on for the site, and they can turn them off again at any time.
 - **No egress.** The app declares no external hosts. The MCP server is Atlassian's; Understudy's code still runs only on Forge.

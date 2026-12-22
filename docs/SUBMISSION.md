@@ -33,19 +33,19 @@ If the form has a length limit, use this shorter version:
 
 > **Understudy** is a Jira app that answers one question for engineering managers: if this person were away, who else could step in, service by service?
 >
-> Two things set it apart. **Credit is earned, not filed:** a closed handover ticket counts only as practice and fades unless real work in that lane follows. **Review grows coverage:** for a pull request, it suggests one reviewer who knows the code and the person closest to becoming a backup.
+> Two things set it apart. **Credit is earned, not filed:** a closed handover ticket counts only as practice and fades unless real work in that lane follows. **Review grows coverage:** for a pull request, it suggests one reviewer who knows the code and a good next person to become a backup.
 >
 > It reads who recently did the work in three lanes, code (pull requests and reviews), incidents and docs, through Teamwork Graph, and shows each service's weakest lane in words: "payments-api: only one person could take an incident". A code-only bus-factor view would call payments-api safe (4 people know the code); Understudy shows its incident lane rests on Maya.
 >
-> **The core loop, in one sitting:** see coverage; plan an absence (one or several people, a reason and dates); get one concrete task per gap with a suggested understudy and mentor; create them as Jira work items in one click; watch coverage rise as items close. A closed handover counts only as *practice*, which fades within weeks unless real work in that lane follows, so closing a ticket can't fake knowledge. Each night Understudy comments on a watch item if any lane drops to one person or nobody.
+> **The core loop, in one sitting:** see coverage; plan an absence (one or several people, a reason and dates); get one concrete task per gap with a suggested understudy and mentor; create them as Jira work items in one click; watch the map as items close. A closed handover shows only as *practice*, beside the count: it never turns a lane green, and it fades within weeks unless real work in that lane follows. Each night Understudy comments on a watch item if any lane drops to one person or nobody.
 >
 > **Where it runs:** a Jira page, a dashboard gadget, a panel on each handover item, a Rovo agent that can draft and (after a yes) create the handover, and the same five tools for Claude Code, Cursor and VS Code through the Atlassian MCP server. A published skill teaches any agent the rules: a tool call for every fact, never rank people, ask before creating.
 >
 > **Works on install.** A fictional 12-person company ships inside the app, so a judge's empty site shows a real map in two clicks. A Teamwork Graph connector can push the same company into the graph. Live mode reads the site's own repositories, pages and incidents, and drafts the service map from them.
 >
-> **What changes for a manager:** a handover that used to be a hallway conversation becomes four tracked work items, due a week before the leave, and the map shows whether they worked. Platform and SRE leads can run the same view across every service as a quarterly reliability review.
+> **What changes for a manager:** a handover that used to be a hallway conversation becomes four tracked work items, due a week before the leave, and the map shows whether real work followed. Platform and SRE leads can run the same view across every service as a quarterly reliability review.
 >
-> **Privacy by design.** Counts per service, never a ranking of people. Absence planning is logged for admins and can be turned off site-wide. It declares no external hosts: everything runs on Atlassian.
+> **Privacy by design.** Counts per service, with no scores or performance ratings. Absence planning is logged for admins and can be turned off site-wide. It declares no external hosts: everything runs on Atlassian.
 
 ## How it meets the technology requirement
 
@@ -65,7 +65,7 @@ Paste or link each file. One-paragraph versions, if the form wants short text:
 
 **MCP** (docs/BONUS-MCP.md)
 
-> The same five tools are exposed through the Atlassian MCP server with `rovo:mcp`, so Claude Code, Cursor and VS Code can ask "is ledger safe while Maya is out?" with the user's own permissions. The standout use is in the pull request: a coding agent calls `suggest-reviewers` and tags one person who knows the code plus the person closest to becoming a backup, so review itself grows coverage. Tested from Claude Code on Dec 21 against the development install. The skill is published as a plain SKILL.md in the public repo.
+> The same five tools are exposed through the Atlassian MCP server with `rovo:mcp`, so Claude Code, Cursor and VS Code can ask "is ledger safe while Maya is out?" with the user's own permissions. The standout use is in the pull request: a coding agent calls `suggest-reviewers` and tags one person who knows the code plus a good next backup, so review itself grows coverage. Tested from Claude Code on Dec 21 against the development install. The skill is published as a plain SKILL.md in the public repo.
 
 ## AI tools question
 
