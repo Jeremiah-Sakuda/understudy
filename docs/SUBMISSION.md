@@ -25,7 +25,9 @@ Text for each field of the Codegeist 2026 form (codegeist2026.devpost.com), read
 
 ## Description
 
-Paste docs/DESCRIPTION.md as the main description. It covers what it does, the five-step core loop, practice credit, where it runs (page, gadget, issue panel, Rovo agent, MCP, skill), who it's for, why it matters, how it differs, Teamwork Graph and privacy.
+Paste docs/STORY.md as the main description ("About the project"). It tells the story first and follows Devpost's usual headings.
+
+docs/DESCRIPTION.md is the detailed reference, for judges who want more. It covers what it does, the five-step core loop, practice credit, where it runs (page, gadget, issue panel, Rovo agent, MCP, skill), who it's for, why it matters, how it differs, Teamwork Graph and privacy.
 
 If the form has a length limit, use this shorter version:
 
